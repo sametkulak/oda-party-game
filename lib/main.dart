@@ -414,7 +414,6 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     if (!_demo) {
       _loadRoom();
       _sendHeartbeat();
-      _presenceTimer = Timer.periodic(const Duration(seconds: 15), (_) => _sendHeartbeat());
     } else {
       _loading = false;
     }
@@ -423,6 +422,18 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_demo) _sendHeartbeat();
+  }
+
+  void _syncPresenceTimer(String status) {
+    if (status == 'waiting') {
+      _presenceTimer ??= Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _sendHeartbeat(),
+      );
+    } else {
+      _presenceTimer?.cancel();
+      _presenceTimer = null;
+    }
   }
 
   Future<void> _sendHeartbeat() async {
@@ -453,6 +464,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
       final room = await OdaBackend.fetchRoom(widget.roomId!);
       if (!mounted) return;
       setState(() { _room = room; _loading = false; _error = null; });
+      _syncPresenceTimer(room.status);
       _channel ??= OdaBackend.watchRoom(widget.roomId!, () => _refreshRoom());
     } catch (_) {
       if (!mounted) return;
@@ -463,7 +475,10 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   Future<void> _refreshRoom() async {
     try {
       final room = await OdaBackend.fetchRoom(widget.roomId!);
-      if (mounted) setState(() => _room = room);
+      if (mounted) {
+        setState(() => _room = room);
+        _syncPresenceTimer(room.status);
+      }
     } catch (_) {}
   }
 
