@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
+import 'services/room_presence.dart';
 import 'screens/charades_screen.dart';
 import 'utils/room_code.dart';
 
@@ -618,17 +619,28 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
   RealtimeChannel? _channel;
   bool _loading = true;
   bool _busy = false;
+  bool _isHost = false;
+  late final RoomPresenceService _presence;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _isHost = widget.isHost;
+    _presence = RoomPresenceService(
+      roomId: widget.roomId,
+      initialIsHost: widget.isHost,
+      onHostChanged: (value) {
+        if (mounted) setState(() => _isHost = value);
+      },
+    );
     _load();
     _channel = OdaBackend.watchUndercover(widget.roomId, _load);
   }
 
   @override
   void dispose() {
+    _presence.dispose();
     if (_channel != null) OdaBackend.leaveChannel(_channel!);
     super.dispose();
   }
@@ -783,7 +795,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
               ),
             );
           }),
-          if (phase == 'describing' && widget.isHost) ...[
+          if (phase == 'describing' && _isHost) ...[
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy ? null : () => _run(() => OdaBackend.startUndercoverVoting(widget.roomId), 'Oylama başlatılamadı.'),
@@ -795,7 +807,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
             Text(meEliminated ? 'Elendiğin için bu tur oy kullanamazsın.' : hasVoted ? 'Oyun kaydedildi. Diğer oyuncular bekleniyor.' : 'Oyunu kullandıktan sonra değiştiremezsin.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
             const SizedBox(height: 8),
             Text('$votes / $active oy kullanıldı', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFC2E9FF))),
-            if (widget.isHost) ...[
+            if (_isHost) ...[
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: !_busy && votes >= active ? () => _run(() async { await OdaBackend.resolveUndercoverVoting(widget.roomId); }, 'Oylama sonuçlandırılamadı.') : null,
@@ -830,10 +842,20 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
   int _remaining = 15;
   bool _loading = true;
   bool _busy = false;
+  bool _isHost = false;
+  late final RoomPresenceService _presence;
 
   @override
   void initState() {
     super.initState();
+    _isHost = widget.isHost;
+    _presence = RoomPresenceService(
+      roomId: widget.roomId,
+      initialIsHost: widget.isHost,
+      onHostChanged: (value) {
+        if (mounted) setState(() => _isHost = value);
+      },
+    );
     _load();
     _channel = OdaBackend.watchQuiz(widget.roomId, _load);
     _ticker = Timer.periodic(const Duration(milliseconds: 400), (_) => _tick());
@@ -1009,7 +1031,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
             Text('${entry.value['score'] ?? 0} puan', style: const TextStyle(color: Color(0xFFCFBFFF), fontWeight: FontWeight.bold)),
           ]),
         )),
-        if (widget.isHost) ...[
+        if (_isHost) ...[
           const SizedBox(height: 14),
           FilledButton(onPressed: _remaining == 0 && !_busy ? _next : null, child: Padding(
             padding: const EdgeInsets.all(14),
