@@ -782,7 +782,8 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
             final id = player['user_id'] as String? ?? '';
             final eliminated = player['is_eliminated'] == true;
             final mine = id == myId;
-            final canVote = phase == 'voting' && !hasVoted && !meEliminated && !eliminated && !mine;
+            final connected = player['is_connected'] != false;
+            final canVote = phase == 'voting' && !hasVoted && !meEliminated && !eliminated && connected && !mine;
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(14), border: Border.all(color: mine ? const Color(0xFF8C70F5) : Colors.white10)),
