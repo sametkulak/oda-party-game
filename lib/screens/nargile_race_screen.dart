@@ -32,6 +32,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
   Timer? _poll;
   Map<String,dynamic>? _state;
   bool _busy=false;
+  final Set<int> _submitted3dSteps = <int>{};
   String? _error;
   String? _selected;
   bool _answered=false;
@@ -57,6 +58,24 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
       setState(()=>_state=v);
       if(next<challenges.length && _answered && _selected==null) setState(()=>_answered=false);
     } catch(e){if(mounted)setState(()=>_error='Yarışma bilgisi alınamadı.');}
+  }
+
+  Future<void> _submit3dStep(int stepIndex) async {
+    if (_busy || _submitted3dSteps.contains(stepIndex)) return;
+    setState(() => _busy = true);
+    try {
+      await OdaBackend.submitNargileRaceStep(widget.roomId, stepIndex);
+      _submitted3dSteps.add(stepIndex);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('3D görev puanı kaydedilemedi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _finishTask(int index) async {
@@ -177,7 +196,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
           : Stack(
               fit: StackFit.expand,
               children: [
-                const Nargile3DScene(),
+                Nargile3DScene(onStepCompleted: _submit3dStep),
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
