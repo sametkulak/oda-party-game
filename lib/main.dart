@@ -469,7 +469,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final isPlaying = _room?.status == 'playing';
 
     if (isPlaying && !_demo && _room?.gameKey == 'quick_quiz') {
-      return QuickQuizScreen(roomId: widget.roomId!, playerName: widget.playerName, isHost: isHost);
+      return QuickQuizScreen(roomId: widget.roomId!, isHost: isHost);
     }
 
     return Scaffold(
@@ -555,9 +555,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
 }
 
 class QuickQuizScreen extends StatefulWidget {
-  const QuickQuizScreen({super.key, required this.roomId, required this.playerName, required this.isHost});
+  const QuickQuizScreen({super.key, required this.roomId, required this.isHost});
   final String roomId;
-  final String playerName;
   final bool isHost;
 
   @override
