@@ -26,7 +26,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Sunucu tarafında cevap doğrulama ve hız bonuslu puanlama
 - [x] Gizli Kimlik için özel rol/kelime kartları ve gizli oylama
 - [x] Oylama sonucu, eleme ve kazananın sunucu tarafında belirlenmesi
-- [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar ve sunucu tarafında puanlama
+- [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
@@ -64,4 +64,4 @@ flutter test
 
 ## Güvenlik
 
-Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Anlat Bakalım kartları yalnızca sırası gelen oyuncuya RPC üzerinden verilir; takım puanları sunucuda tutulur. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Anlat Bakalım kartları yalnızca sırası gelen oyuncuya RPC üzerinden verilir; takım puanları sunucuda tutulur ve iki tur tamamlandığında oyun sunucu tarafında bitirilir. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
