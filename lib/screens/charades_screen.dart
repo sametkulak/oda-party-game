@@ -87,7 +87,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
     final currentPlayerId = _state?['current_player_id'] as String?;
     final currentPlayerDisconnected = players.any((player) =>
         player['user_id'] == currentPlayerId && player['is_connected'] == false);
-    if ((left == 0 || currentPlayerDisconnected) && _isHost &&
+    if ((left == 0 || currentPlayerDisconnected) &&
         _state?['phase'] == 'playing' && !_autoFinishTriggered && !_busy) {
       _autoFinishTriggered = true;
       Future<void>.microtask(() => _run(
@@ -105,6 +105,10 @@ class _CharadesScreenState extends State<CharadesScreen> {
       await _load();
     } catch (error) {
       if (!mounted) return;
+      if (error.toString().contains('turn_not_advanceable')) {
+        await _load();
+        return;
+      }
       final message = error.toString().contains('turn_expired')
           ? 'Süre doldu. Sıradaki oyuncunun turu bekleniyor.'
           : error.toString().contains('not_your_turn')
