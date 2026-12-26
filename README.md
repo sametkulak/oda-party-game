@@ -24,7 +24,9 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Kamerayla QR tarayıp oda kodunu otomatik doldurma
 - [x] Hızlı Quiz için 10 soruluk çevrimiçi oyun akışı ve süreli cevaplama
 - [x] Sunucu tarafında cevap doğrulama ve hız bonuslu puanlama
-- [ ] Gizli Kimlik ve Anlat Bakalım oyun motorları
+- [x] Gizli Kimlik için özel rol/kelime kartları ve gizli oylama
+- [x] Oylama sonucu, eleme ve kazananın sunucu tarafında belirlenmesi
+- [ ] Anlat Bakalım oyun motoru
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
@@ -37,6 +39,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_room_security_and_start.sql`
    - `supabase/migrations/0003_quick_quiz.sql`
+   - `supabase/migrations/0004_undercover_game.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
@@ -59,4 +62,4 @@ flutter test
 
 ## Güvenlik
 
-Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı istemciye açık tablolarda tutulmaz; cevap doğrulama ve puan hesaplama veritabanı RPC fonksiyonlarında yapılır. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
