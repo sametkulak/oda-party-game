@@ -635,16 +635,22 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
   bool _loading = true;
   bool _busy = false;
   bool _autoResolving = false;
+  bool _isHost = false;
   late final RoomPresenceService _presence;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _isHost = widget.isHost;
     _presence = RoomPresenceService(
       roomId: widget.roomId,
       initialIsHost: widget.isHost,
-      onHostChanged: (_) {},
+      onHostChanged: (isHost) {
+        if (mounted && _isHost != isHost) {
+          setState(() => _isHost = isHost);
+        }
+      },
     );
     _load();
     _channel = OdaBackend.watchUndercover(widget.roomId, _load);
