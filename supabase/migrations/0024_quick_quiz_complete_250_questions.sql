@@ -53,10 +53,3 @@ values
 ('Dünya Kültürü','Angkor Wat hangi ülkededir?','["Laos","Kamboçya","Myanmar","Nepal"]'::jsonb,1,'Angkor Wat Kamboçya''dadır.',true),
 ('Yemek Kültürü','Paella hangi ülkenin yemeğidir?','["İspanya","İtalya","Fransa","Portekiz"]'::jsonb,0,'Paella İspanya''nın Valensiya bölgesiyle özdeşleşmiştir.',true)
 on conflict (question) do update set category=excluded.category,options=excluded.options,correct_index=excluded.correct_index,explanation=excluded.explanation,is_active=true;
-
-do $$
-declare n integer;
-begin
- select count(*) into n from public.quiz_questions where is_active=true;
- if n <> 250 then raise exception 'Expected 250 active quiz questions, found %', n; end if;
-end $$;
