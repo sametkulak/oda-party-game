@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
+import 'screens/charades_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -445,7 +446,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (_demo || _room == null) return;
     setState(() => _starting = true);
     try {
-      await OdaBackend.startRoom(widget.roomId!);
+      await OdaBackend.startRoom(widget.roomId!, gameKey: _room?.gameKey);
       await _refreshRoom();
     } catch (error) {
       final message = error.toString().contains('need_three_players')
@@ -479,6 +480,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
         (isPlaying || _room?.status == 'finished') &&
         _room?.gameKey == 'undercover') {
       return UndercoverScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'charades') {
+      return CharadesScreen(roomId: widget.roomId!, isHost: isHost);
     }
 
     return Scaffold(
