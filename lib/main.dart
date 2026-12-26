@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Text('Yeni oda oluştur', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('Arkadaşlarını davet et ve oyunu başlat.'),
+              const Text('Arkadaşlarını davet et veya Nargile Atölyesi’ni tek başına oyna.'),
               const SizedBox(height: 20),
               TextField(
                 controller: _nameController,
@@ -166,15 +166,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
                   DropdownMenuItem(value: 'Nargile Atölyesi', child: Text('🫧  Nargile Atölyesi')),
                 ],
-                onChanged: (value) => setSheetState(() => _selectedGame = value ?? 'Hızlı Quiz'),
+                onChanged: (value) => setSheetState(() {
+                  _selectedGame = value ?? 'Hızlı Quiz';
+                  if (_selectedGame == 'Nargile Atölyesi') {
+                    _playerLimit = 1;
+                  } else if (_playerLimit < 2) {
+                    _playerLimit = 2;
+                  }
+                }),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Expanded(child: Text('Oyuncu sınırı')),
-                  IconButton(onPressed: _playerLimit > 2 ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
-                  Text('$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(onPressed: _playerLimit < 20 ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  Expanded(child: Text(_selectedGame == 'Nargile Atölyesi' ? 'Oyun modu' : 'Oyuncu sınırı')),
+                  IconButton(onPressed: _playerLimit > (_selectedGame == 'Nargile Atölyesi' ? 1 : 2) ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
+                  Text(_selectedGame == 'Nargile Atölyesi' ? 'Tek kişilik' : '$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  IconButton(onPressed: _playerLimit < 20 && _selectedGame != 'Nargile Atölyesi' ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
               const SizedBox(height: 16),
