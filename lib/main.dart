@@ -567,31 +567,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     final match = RegExp(r'[A-Za-z0-9]{6}').firstMatch(candidate);
     if (match == null) return null;
     final code = match.group(0)!.toUpperCase();
-    if (!RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}
-  const _PlayerRow({required this.name, required this.host});
-  final String name;
-  final bool host;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 17,
-            backgroundColor: Color(0xFF7657E8),
-            child: Icon(Icons.person, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(name)),
-          if (host) const Text('Oda sahibi', style: TextStyle(color: Color(0xFFB7A5FF), fontSize: 12)),
-        ],
-      ),
-    );
-  }
-}
-).hasMatch(code)) {
+    if (!RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$').hasMatch(code)) {
       return null;
     }
     return code;
@@ -671,7 +647,11 @@ class _PlayerRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(name)),
-          if (host) const Text('Oda sahibi', style: TextStyle(color: Color(0xFFB7A5FF), fontSize: 12)),
+          if (host)
+            const Text(
+              'Oda sahibi',
+              style: TextStyle(color: Color(0xFFB7A5FF), fontSize: 12),
+            ),
         ],
       ),
     );
