@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class Nargile3DScene extends StatefulWidget {
-  const Nargile3DScene({super.key, this.onStepCompleted});
+  const Nargile3DScene({super.key, this.onStepCompleted, this.initialStep = 0, this.initialScore = 0});
+  final int initialStep;
+  final int initialScore;
   final ValueChanged<int>? onStepCompleted;
 
   @override
@@ -28,7 +30,7 @@ class _Nargile3DSceneState extends State<Nargile3DScene> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF080811))
       ..loadRequest(Uri.parse(
-        'https://sametkulak.github.io/oda-party-game/nargile-3d.html',
+        'https://sametkulak.github.io/oda-party-game/nargile-3d.html?step=${widget.initialStep}&score=${widget.initialScore}',
       ));
   }
 
