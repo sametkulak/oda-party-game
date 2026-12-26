@@ -4,27 +4,56 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 
 ## Ürün hedefi
 - 2–20 oyuncu
-- QR kod veya oda koduyla katılım
+- Oda kodu ve QR ile katılım
 - iOS ve Android arasında çapraz platform oyun
 - İlk oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım
 
 ## Teknoloji
 - Flutter / Dart
-- Supabase (Auth, PostgreSQL, Realtime)
-- QR katılımı
-- GitHub Actions ile otomatik analiz ve test
+- Supabase Auth (anonim oturum), PostgreSQL ve Realtime
+- QR kodu
+- GitHub Actions ile otomatik analiz, test ve mobil derleme
 
-## Durum
-İlk Flutter arayüz iskeleti eklendi. Şu an oda oluşturma ve katılma ekranları yerel demo akışıdır. Gerçek oda yönetimi, QR doğrulaması, oyuncu senkronizasyonu ve oyun oturumları Supabase bağlantısı eklendiğinde çalışacaktır.
+## Mevcut geliştirme durumu
+- [x] Flutter ana ekranı ve oda oluşturma/katılma arayüzü
+- [x] Supabase anonim oturum açma istemcisi
+- [x] Gerçek oda oluşturma ve oda koduyla katılma RPC çağrıları
+- [x] Oyuncu listesini canlı güncelleyen Realtime lobi bağlantısı
+- [x] Oda sahibine özel oyunu başlatma işlemi
+- [x] Oda daveti için QR kod gösterimi
+- [ ] QR kodunu kamerayla tarayıp otomatik katılma
+- [ ] Üç oyunun oynanabilir oyun motorları ve puanlama
+- [ ] Gerçek cihazlarda uçtan uca test
 
-## Geliştirme
-Flutter SDK kurulu bir ortamda:
+Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
+
+## Supabase kurulumu
+
+1. Supabase'te yeni bir proje oluştur.
+2. **Authentication → Providers → Anonymous Sign-Ins** özelliğini etkinleştir.
+3. Supabase SQL Editor içinde sırasıyla şu dosyaları çalıştır:
+   - `supabase/migrations/0001_initial_schema.sql`
+   - `supabase/migrations/0002_room_security_and_start.sql`
+4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
+5. Uygulamayı şu parametrelerle çalıştır:
+
+```bash
+flutter pub get
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+```
+
+Android/iOS mağaza derlemelerinde de aynı iki değer build-time define veya CI secret üzerinden verilmelidir. **service_role anahtarı hiçbir koşulda mobil uygulamaya veya GitHub deposuna eklenmemelidir.**
+
+## Yerel geliştirme
+
 ```bash
 flutter pub get
 flutter analyze
 flutter test
-flutter run
 ```
 
-## Güvenlik notu
-Supabase service-role anahtarı veya başka bir gizli anahtar istemci uygulamasına eklenmemelidir. İstemci tarafında yalnızca publishable/anon anahtarı kullanılmalı ve tablolar Row Level Security ile korunmalıdır.
+## Güvenlik
+
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` yalnızca oda sahibi tarafından çağrılabilir. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
