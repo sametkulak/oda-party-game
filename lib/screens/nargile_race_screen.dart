@@ -157,11 +157,6 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
     final players = List<Map<String, dynamic>>.from(
       _state?['players'] as List? ?? const [],
     );
-    final me = _state?['my_user_id'];
-    final mine = players.firstWhere(
-      (p) => p['user_id'] == me,
-      orElse: () => <String, dynamic>{},
-    );
     final sorted = [...players]
       ..sort((a, b) {
         final progress = (b['step_index'] as int? ?? 0)
