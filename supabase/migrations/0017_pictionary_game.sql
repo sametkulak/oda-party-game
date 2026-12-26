@@ -57,7 +57,7 @@ create table if not exists public.drawing_strokes (
   stroke_width numeric not null default 4 check (stroke_width between 1 and 32),
   is_eraser boolean not null default false,
   created_at timestamptz not null default now(),
-  check (jsonb_typeof(points) = 'array' and jsonb_array_length(points) between 1 and 1500)
+  check (jsonb_typeof(points) = 'array' and jsonb_array_length(points) between 1 and 4000)
 );
 
 create index if not exists drawing_strokes_room_turn_idx
@@ -232,7 +232,7 @@ begin
   if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
   if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
   if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
-  if jsonb_typeof(p_points)<>'array' or jsonb_array_length(p_points) not between 1 and 1500 then raise exception 'invalid_stroke_points'; end if;
+  if jsonb_typeof(p_points)<>'array' or jsonb_array_length(p_points) not between 1 and 4000 then raise exception 'invalid_stroke_points'; end if;
   if char_length(p_color)>16 or p_width<1 or p_width>32 then raise exception 'invalid_stroke_style'; end if;
   insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
   values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
