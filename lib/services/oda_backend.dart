@@ -368,7 +368,6 @@ class OdaBackend {
           table: 'charades_scores',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
-            schema: 'public',
             column: 'room_id',
             value: roomId,
           ),
