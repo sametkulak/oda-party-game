@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
+import 'utils/room_code.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -557,21 +558,11 @@ class QrScannerScreen extends StatefulWidget {
 class _QrScannerScreenState extends State<QrScannerScreen> {
   bool _handled = false;
 
-  String? _extractRoomCode(String? rawValue) {
-    if (rawValue == null || rawValue.trim().isEmpty) return null;
-    final raw = rawValue.trim();
-    final uri = Uri.tryParse(raw);
-    final candidate = uri != null && uri.hasQuery
-        ? (uri.queryParameters['code'] ?? raw)
-        : raw;
-    final code = candidate.trim().toUpperCase();
-    if (!RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}
-  }
 
   void _onDetect(BarcodeCapture capture) {
     if (_handled) return;
     for (final barcode in capture.barcodes) {
-      final code = _extractRoomCode(barcode.rawValue);
+      final code = extractOdaRoomCode(barcode.rawValue);
       if (code != null) {
         _handled = true;
         Navigator.of(context).pop(code);
