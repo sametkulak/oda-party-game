@@ -35,7 +35,7 @@ class OdaBackend {
 
   static Future<void> initialize() async {
     if (!isConfigured) return;
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);\n    initialized = true;
   }
 
   static SupabaseClient get client => Supabase.instance.client;
