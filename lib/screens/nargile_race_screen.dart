@@ -15,7 +15,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
     {'title':'Gövdeyi tanı','detail':'Gövdeyi tabanın bağlantı yuvasına doğru şekilde oturt.','icon':Icons.vertical_align_bottom_rounded,'part':'Gövde'},
     {'title':'Tabanı kontrol et','detail':'Simülasyondaki su seviyesi işaretini güvenli aralıkta doğrula.','icon':Icons.water_drop_rounded,'part':'Su seviyesi kontrolü'},
     {'title':'Tepsiyi yerleştir','detail':'Tepsinin gövde üzerinde dengeli durduğunu kontrol et.','icon':Icons.circle_outlined,'part':'Tepsi'},
-    {'title':'Başlığı tanı','detail':'Başlığın bağlantı yüzeyini ve oturuşunu görsel olarak kontrol et.','icon':Icons.bowl_outlined,'part':'Başlık'},
+    {'title':'Başlığı tanı','detail':'Başlığın bağlantı yüzeyini ve oturuşunu görsel olarak kontrol et.','icon':Icons.restaurant_menu_rounded,'part':'Başlık'},
     {'title':'Hortum bağlantısını kontrol et','detail':'Hortum girişinin ve bağlantı contasının sağlam olduğunu doğrula.','icon':Icons.cable_rounded,'part':'Hortum ve conta'},
     {'title':'Son güvenlik kontrolü','detail':'Parçaların sağlamlığını ve temiz ekipman kontrol listesini tamamla.','icon':Icons.verified_rounded,'part':'Kontrol listesi'},
   ];
