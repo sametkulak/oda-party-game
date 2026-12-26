@@ -44,7 +44,7 @@ function groupAt(x,y,z){const g=new THREE.Group();g.position.set(x,y,z);scene.ad
 const base=groupAt(0,0,0);
 const bowlProfile=[[.0,0],[.42,0],[.48,.12],[.43,.22],[.29,.34],[.25,.5],[.35,.58],[.36,.66],[.29,.72],[.22,.68],[.18,.55],[.17,.3],[.0,.3]];
 const vase=lathe([[0,0],[.34,0],[.48,.12],[.52,.32],[.46,.58],[.3,.78],[.22,1.02],[.24,1.12],[.2,1.16],[.17,1.04],[.22,.82],[.36,.58],[.4,.32],[.32,.12],[0,.1]],glass);vase.position.y=.12;vase.castShadow=true;base.add(vase);
-const waterMesh=new THREE.Mesh(new THREE.CylinderGeometry(.365,.39,.28,48),water);waterMesh.position.y=.47;base.add(waterMesh);
+const waterMesh=new THREE.Mesh(new THREE.CylinderGeometry(.365,.39,.28,48),water);waterMesh.position.y=.35;vase.add(waterMesh);
 const shaft=lathe([[.09,0],[.12,.06],[.1,.12],[.075,.18],[.065,.9],[.1,1.02],[.12,1.08],[.1,1.14],[.07,1.18]],steel);shaft.position.y=1.12;shaft.castShadow=true;base.add(shaft);
 const collar=lathe([[.1,0],[.18,.03],[.18,.08],[.1,.11]],brass);collar.position.y=2.18;base.add(collar);
 const tray=lathe([[.12,0],[.6,0],[.64,.035],[.6,.08],[.12,.1]],brass);tray.position.y=2.27;tray.castShadow=true;base.add(tray);
@@ -58,11 +58,11 @@ const goldEdge = new THREE.MeshStandardMaterial({color:0xd1ad6a,metalness:.9,rou
 const darkChrome = new THREE.MeshStandardMaterial({color:0x252b33,metalness:.88,roughness:.22});
 function torusAt(parent,r,t,y,mat){const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,72),mat);m.rotation.x=Math.PI/2;m.position.y=y;parent.add(m);return m;}
 function cylinderAt(parent,rt,rb,h,y,mat,radial=48){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,radial),mat);m.position.y=y;m.castShadow=true;parent.add(m);return m;}
-torusAt(base,.405,.018,.27,goldEdge);
-torusAt(base,.438,.012,.39,darkChrome);
-torusAt(base,.31,.014,.78,goldEdge);
-torusAt(base,.225,.014,1.17,goldEdge);
-torusAt(base,.105,.018,1.31,darkChrome);
+torusAt(vase,.405,.018,.15,goldEdge);
+torusAt(vase,.438,.012,.27,darkChrome);
+torusAt(vase,.31,.014,.66,goldEdge);
+torusAt(vase,.225,.014,1.05,goldEdge);
+torusAt(vase,.105,.018,1.19,darkChrome);
 torusAt(base,.115,.016,2.16,goldEdge);
 torusAt(base,.59,.018,2.31,darkChrome);
 torusAt(base,.585,.012,2.35,goldEdge);
@@ -73,7 +73,7 @@ cylinderAt(base,.19,.15,.07,2.88,brass);
 for(let i=0;i<12;i++){
  const a=i*Math.PI/6;
  const pin=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),goldEdge);
- pin.position.set(Math.cos(a)*.48,.30,Math.sin(a)*.48);base.add(pin);
+ pin.position.set(Math.cos(a)*.48,.18,Math.sin(a)*.48);vase.add(pin);
 }
 for(let i=0;i<8;i++){
  const a=i*Math.PI/4;
@@ -84,10 +84,10 @@ for(let i=0;i<8;i++){
 const innerTube=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.68,24),darkChrome);
 innerTube.position.set(0,.66,0);base.add(innerTube);
 const foot=lathe([[.18,0],[.37,.02],[.42,.08],[.39,.14],[.25,.18],[.18,.15]],brass);
-foot.position.y=.12;base.add(foot);
+foot.position.y=0;vase.add(foot);
 for(let i=0;i<3;i++){
  const leg=new THREE.Mesh(new THREE.SphereGeometry(.09,20,12),darkChrome);
- const a=i*Math.PI*2/3;leg.position.set(Math.cos(a)*.29,.08,Math.sin(a)*.29);base.add(leg);
+ const a=i*Math.PI*2/3;leg.position.set(Math.cos(a)*.29,-.04,Math.sin(a)*.29);vase.add(leg);
 }
 // Corrugated hose sleeve and metal hose couplings.
 const hoseRings=new THREE.Group();base.add(hoseRings);
@@ -126,7 +126,7 @@ const tasks=[
 let step=0,score=0;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
 function drawParts(){partsEl.innerHTML='';parts.forEach(p=>{const b=document.createElement('button');b.className='part'+(active===p.id?' active':'');b.textContent=p.label;b.onclick=()=>{active=p.id;statusEl.textContent='Seçildi: '+p.label+' • Model üzerinde sürükle';drawParts()};partsEl.appendChild(b)})}
 function notifyStep(){const payload={stepIndex:step-1,score};if(window.NargileGame?.postMessage){window.NargileGame.postMessage(JSON.stringify(payload));}window.parent.postMessage({channel:'NargileGame',...payload},'*');}
-function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 6 / 6';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='İSTASYON '+step+' / 6';active=t.id;drawParts();if(t.id==='water'){partsEl.innerHTML='<input id="waterLevel" type="range" min="0" max="100" value="25" style="width:100%;accent-color:#75c8ef"><button id="waterCheck" class="part active">Seviyeyi kontrol et</button>';const slider=document.querySelector('#waterLevel');slider.oninput=()=>{const v=Number(slider.value);waterMesh.scale.y=.35+v/100;waterMesh.position.y=.31+(.14*v/100);};document.querySelector('#waterCheck').onclick=()=>{const v=Number(slider.value);if(v>=52&&v<=64){step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Görsel seviye aralığı yakalandı! +100 puan';notifyStep();setTask()}else{statusEl.textContent='Gösterge hedef aralığın dışında. Yeniden ayarla.'}};}}
+function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 6 / 6';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='İSTASYON '+step+' / 6';active=t.id;drawParts();if(t.id==='water'){partsEl.innerHTML='<input id="waterLevel" type="range" min="0" max="100" value="25" style="width:100%;accent-color:#75c8ef"><button id="waterCheck" class="part active">Seviyeyi kontrol et</button>';const slider=document.querySelector('#waterLevel');slider.oninput=()=>{const v=Number(slider.value);waterMesh.scale.y=.35+v/100;waterMesh.position.y=.19+(.14*v/100);};document.querySelector('#waterCheck').onclick=()=>{const v=Number(slider.value);if(v>=52&&v<=64){step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Görsel seviye aralığı yakalandı! +100 puan';notifyStep();setTask()}else{statusEl.textContent='Gösterge hedef aralığın dışında. Yeniden ayarla.'}};}}
 setTask();
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let selectedObj=null,offset=new THREE.Vector3();
 function pick(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const targets=[vase,shaft,tray,bowl,hose,mouth];const hits=ray.intersectObjects(targets,true);return hits.length?hits[0].object:null}
