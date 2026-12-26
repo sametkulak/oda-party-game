@@ -3,66 +3,128 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ODA • Gerçek 3D Nargile Atölyesi</title>
+<title>ODA • 3D Nargile Montajı</title>
+<script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
 <style>
-:root{color-scheme:dark}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080811;color:#fff;font-family:system-ui,-apple-system,sans-serif}
-#viewer{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#292239,#080811 72%)}
-#viewer iframe{width:100%;height:100%;border:0}
-#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.pill{background:#171426e8;border:1px solid #8066d9;border-radius:18px;padding:9px 12px;font-size:11px;letter-spacing:.6px;backdrop-filter:blur(12px);white-space:nowrap}
-#hint{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:#11101dcc;border:1px solid #ffffff22;border-radius:20px;padding:7px 12px;color:#d4cde4;font-size:10px;white-space:nowrap;pointer-events:none}
-#bottom{position:absolute;left:12px;right:12px;bottom:12px;background:#171426f2;border:1px solid #8066d9;border-radius:20px;padding:14px;backdrop-filter:blur(16px);box-shadow:0 12px 50px #0009}
-#eyebrow{font-size:9px;letter-spacing:1.7px;color:#bba9ff;font-weight:800}
-#task{font-size:17px;font-weight:850;margin:4px 0}
-#description{font-size:12px;color:#c7c0d8;line-height:1.4}
-#actions{display:flex;gap:8px;margin-top:12px;align-items:center}
-button{border:1px solid #8066d9;background:#7054a5;color:white;border-radius:13px;padding:11px 14px;font-weight:800;font-size:12px}
-button:disabled{opacity:.45}
-#status{font-size:11px;color:#a9e8c2;min-height:15px;margin-top:8px}
-#credit{position:absolute;right:14px;bottom:175px;background:#11101dcc;border:1px solid #ffffff22;border-radius:10px;padding:7px 9px;font-size:9px;color:#d5cde4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090812;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+#scene{position:absolute;inset:0}#api-frame{width:100%;height:100%;border:0}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
+.pill{background:#171426e8;border:1px solid #8066d9;border-radius:18px;padding:8px 11px;font-size:11px;backdrop-filter:blur(10px)}
+#hint{position:absolute;top:54px;left:50%;transform:translateX(-50%);max-width:90%;text-align:center;background:#11101ddd;border:1px solid #ffffff25;border-radius:18px;padding:7px 11px;font-size:10px;color:#ded6f2;pointer-events:none}
+#panel{position:absolute;left:10px;right:10px;bottom:10px;background:#171426f2;border:1px solid #8066d9;border-radius:18px;padding:12px;backdrop-filter:blur(14px);max-height:48%;overflow:auto}
+#eyebrow{font-size:9px;letter-spacing:1.4px;color:#bba9ff;font-weight:800}
+#task{font-size:16px;font-weight:850;margin:4px 0}#desc{font-size:11px;color:#c7c0d8;line-height:1.35}
+#parts{display:flex;gap:7px;overflow-x:auto;padding:10px 0 4px}
+.part{flex:0 0 auto;background:#302943;border:1px solid #7562a0;color:#fff;border-radius:12px;padding:9px 11px;font-size:11px;font-weight:750}
+.part.active{background:#654a9e;border-color:#c4afff}
+#controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+button{border:1px solid #8066d9;background:#7054a5;color:#fff;border-radius:11px;padding:10px 12px;font-size:11px;font-weight:800}
+button.secondary{background:#29243c}button:disabled{opacity:.4}
+#status{font-size:10px;color:#a9e8c2;min-height:15px;margin-top:7px}
+#credit{position:absolute;right:10px;bottom:calc(48% + 22px);background:#11101ddd;border:1px solid #ffffff25;border-radius:9px;padding:6px 8px;font-size:9px}
 #credit a{color:#d5c2ff}
-@media(min-width:700px){#bottom{left:24px;right:auto;bottom:24px;width:370px}#credit{bottom:220px}}
+@media(min-width:760px){#panel{left:22px;right:auto;bottom:22px;width:390px;max-height:54%}#credit{bottom:calc(54% + 34px)}}
 </style>
 </head>
 <body>
-<div id="viewer">
-<iframe title="Amy Deluxe gerçekçi nargile 3D modeli" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen
-src="https://sketchfab.com/models/422820f79eed4502ac419b2fe9875696/embed?autostart=1&autospin=0.12&ui_theme=dark&ui_hint=2&ui_infos=0&ui_watermark=1"></iframe>
-</div>
-<div id="top"><div class="pill">ODA • GERÇEK 3D ATÖLYE</div><div style="display:flex;gap:7px"><div class="pill" id="score">0 PUAN</div><div class="pill" id="progress">İSTASYON 1 / 6</div></div></div>
-<div id="hint">3D modeli parmağınla döndür • iki parmakla yakınlaştır</div>
-<div id="credit">3D model: <a href="https://sketchfab.com/3d-models/hookah-422820f79eed4502ac419b2fe9875696" target="_blank" rel="noopener">Amy Deluxe • artyrey</a> · CC BY</div>
-<section id="bottom">
-<div id="eyebrow">NARGİLE EKİPMANI • GÖRSEL İNCELEME</div>
-<div id="task">Model yükleniyor…</div>
-<div id="description">Gerçek model hazırlanıyor.</div>
-<div id="actions"><button id="complete">İstasyonu tamamla</button><button id="next" disabled>Sonraki</button></div>
-<div id="status">Model yüklenirken 3D sahneyi döndürebilirsin.</div>
+<div id="scene"><iframe id="api-frame" title="Amy Deluxe hookah 3D model" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe></div>
+<div id="top"><div class="pill">ODA • 3D MONTAJ</div><div style="display:flex;gap:6px"><div class="pill" id="score">0 PUAN</div><div class="pill" id="progress">1 / 5</div></div></div>
+<div id="hint">Modeli döndür. Bir parçayı seç, ayır ve montaj yuvasına geri oturt.</div>
+<div id="credit">Model: <a href="https://sketchfab.com/3d-models/hookah-422820f79eed4502ac419b2fe9875696" target="_blank" rel="noopener">Amy Deluxe • artyrey</a> · CC BY</div>
+<section id="panel">
+<div id="eyebrow">BAĞIMSIZ 3D NESNE ETKİLEŞİMİ</div>
+<div id="task">3D model yükleniyor…</div><div id="desc">Modelin nesne ağacı okunuyor.</div>
+<div id="parts"></div>
+<div id="controls"><button id="detach" disabled>Parçayı ayır</button><button id="attach" class="secondary" disabled>Yuvaya oturt</button><button id="next" class="secondary" disabled>Sonraki görev</button></div>
+<div id="status">3D sahne hazırlanıyor…</div>
 </section>
 <script>
+const uid='422820f79eed4502ac419b2fe9875696';
+const frame=document.getElementById('api-frame');
+const client=new Sketchfab('1.12.1',frame);
+let api=null,nodes=[],selected=null,selectedGroup=null,originalMatrices=new Map(),detached=new Set(),step=0,score=0;
 const tasks=[
- ['Cam hazneyi incele','Modeldeki şeffaf alt hazneyi bul. Kamerayı döndürerek cam formunu farklı açılardan incele.'],
- ['Metal gövdeyi incele','Haznenin merkezindeki metal ana gövdeyi model üzerinde bul.'],
- ['Tepsi detayını incele','Gövdenin üst tarafındaki metal tepsi ve kenar detaylarını incele.'],
- ['Seramik başlığı incele','En üstteki başlık parçasının şeklini ve yüzeyini incele.'],
- ['Hortum ve bağlantıyı incele','Hortumun gövdeye bağlandığı bölgeyi model üzerinde bul.'],
- ['Son görsel kontrol','Cam, metal, başlık ve hortum parçalarının modelde bulunduğunu kontrol et.']
+ {title:'Cam hazneyi ayır',desc:'Nesne listesinden cam hazneye karşılık gelen parçayı seç ve modelden ayır.' ,key:'glass'},
+ {title:'Metal gövdeyi ayır',desc:'Ana metal gövde nesnesini seçip montaj konumundan çıkar.',key:'stem'},
+ {title:'Tepsiyi ayır',desc:'Üstteki metal tepsiyi bağımsız nesne olarak hareket ettir.',key:'tray'},
+ {title:'Başlığı ayır',desc:'Seramik başlık nesnesini seçip ayrı konuma taşı.',key:'bowl'},
+ {title:'Hortumu ayır',desc:'Hortum nesnesini seç. Sonra parçayı tekrar yerine oturt.',key:'hose'}
 ];
-const q=new URLSearchParams(location.search);
-let step=Math.max(0,Math.min(tasks.length,Number(q.get('step')||0)));
-let score=Math.max(0,Number(q.get('score')||0));
-const task=document.querySelector('#task'),desc=document.querySelector('#description'),progress=document.querySelector('#progress'),scoreEl=document.querySelector('#score'),status=document.querySelector('#status'),complete=document.querySelector('#complete'),next=document.querySelector('#next');
-function render(){
- scoreEl.textContent=score+' PUAN';
- if(step>=tasks.length){task.textContent='GÖRSEL KONTROL TAMAMLANDI';desc.textContent='Model inceleme parkuru tamamlandı.';progress.textContent='TAMAMLANDI 6 / 6';complete.disabled=true;next.disabled=true;return}
- task.textContent=tasks[step][0];desc.textContent=tasks[step][1];progress.textContent='İSTASYON '+(step+1)+' / 6';complete.disabled=false;next.disabled=true;
+const aliases={
+ glass:/glass|vase|base|bottle|reservoir|hazne|cam/i,
+ stem:/stem|shaft|body|central|metal.?pipe|gövde/i,
+ tray:/tray|plate|drip|tepsi/i,
+ bowl:/bowl|head|ceramic|top.?piece|lüle|başlık/i,
+ hose:/hose|flex|tube|mouthpiece|hortum/i
+};
+const partsEl=document.querySelector('#parts'),taskEl=document.querySelector('#task'),descEl=document.querySelector('#desc'),statusEl=document.querySelector('#status');
+const detachBtn=document.querySelector('#detach'),attachBtn=document.querySelector('#attach'),nextBtn=document.querySelector('#next');
+function matrixFor(id){return new Promise(resolve=>api.getMatrix(id,(err,m)=>resolve(err?null:m)))}
+function setMatrix(id,m){return new Promise(resolve=>api.setMatrix(id,m,err=>resolve(!err)))}
+function getName(n){return String(n.name||'').trim()}
+function chooseNode(group){
+ const pattern=aliases[group];
+ const candidates=nodes.filter(n=>n.type==='MatrixTransform'&&pattern.test(getName(n)));
+ return candidates.find(n=>!nodes.some(p=>p!==n&&p.type==='MatrixTransform'&&p.children?.some(c=>c.instanceID===n.instanceID)))||candidates[0]||null;
 }
-function sendStep(){const payload={stepIndex:step,score};if(window.NargileGame?.postMessage)window.NargileGame.postMessage(JSON.stringify(payload));window.parent.postMessage({channel:'NargileGame',...payload},'*')}
-complete.addEventListener('click',()=>{complete.disabled=true;score+=100;scoreEl.textContent=score+' PUAN';status.textContent='İnceleme kaydedildi. +100 puan';sendStep();next.disabled=false});
-next.addEventListener('click',()=>{if(step>=tasks.length)return;step++;status.textContent='Yeni istasyon hazır.';render()});
-render();
+function label(group){return ({glass:'Cam hazne',stem:'Metal gövde',tray:'Tepsi',bowl:'Başlık',hose:'Hortum'})[group]}
+function renderParts(){
+ partsEl.innerHTML='';
+ const groups=['glass','stem','tray','bowl','hose'];
+ groups.forEach(group=>{
+  const node=chooseNode(group);if(!node)return;
+  const b=document.createElement('button');b.className='part'+(selectedGroup===group?' active':'');b.textContent=label(group);
+  b.onclick=()=>selectGroup(group,node);partsEl.appendChild(b);
+ });
+ if(!partsEl.children.length){
+  nodes.filter(n=>n.type==='MatrixTransform').forEach(n=>{
+   const b=document.createElement('button');b.className='part';b.textContent=getName(n)||('Nesne '+n.instanceID);b.onclick=()=>selectRaw(n);partsEl.appendChild(b);
+  });
+ }
+}
+async function selectGroup(group,node){selected=node;selectedGroup=group;detachBtn.disabled=false;attachBtn.disabled=!detached.has(group);statusEl.textContent=label(group)+' seçildi. 3D nesne hazır.';renderParts()}
+function selectRaw(node){selected=node;selectedGroup=null;detachBtn.disabled=false;attachBtn.disabled=true;statusEl.textContent='Seçilen nesne: '+(getName(node)||node.instanceID);renderParts()}
+async function detachSelected(){
+ if(!selected)return;
+ const id=selected.instanceID;
+ if(!originalMatrices.has(id)){const m=await matrixFor(id);if(!m){statusEl.textContent='Bu nesne bağımsız taşınabilir bir düğüm değil.';return}originalMatrices.set(id,m.slice())}
+ const m=originalMatrices.get(id).slice();
+ const offset=selectedGroup==='glass'?[-1.15,.18,0]:selectedGroup==='stem'?[1.15,.35,0]:selectedGroup==='tray'?[-1.05,.55,0]:selectedGroup==='bowl'?[1.05,.65,0]:[0,.85,1.05];
+ m[12]+=offset[0];m[13]+=offset[1];m[14]+=offset[2];
+ const ok=await setMatrix(id,m);
+ if(!ok){statusEl.textContent='Parça hareket ettirilemedi.';return}
+ if(selectedGroup)detached.add(selectedGroup);
+ attachBtn.disabled=false;detachBtn.disabled=true;statusEl.textContent=(selectedGroup?label(selectedGroup):getName(selected))+' ayrıldı. Şimdi yuvaya geri oturt.';nextBtn.disabled=true;
+}
+async function attachSelected(){
+ if(!selected)return;
+ const id=selected.instanceID,m=originalMatrices.get(id);
+ if(!m)return;
+ const ok=await setMatrix(id,m.slice());if(!ok){statusEl.textContent='Parça yerine oturtulamadı.';return}
+ if(selectedGroup)detached.delete(selectedGroup);
+ score+=100;document.querySelector('#score').textContent=score+' PUAN';
+ statusEl.textContent='Parça orijinal montaj konumuna oturdu. +100 puan';
+ sendStep(step);attachBtn.disabled=true;detachBtn.disabled=false;nextBtn.disabled=false;
+}
+function sendStep(index){const payload={stepIndex:index,score};if(window.NargileGame?.postMessage)window.NargileGame.postMessage(JSON.stringify(payload));window.parent.postMessage({channel:'NargileGame',...payload},'*')}
+function renderTask(){
+ if(step>=tasks.length){taskEl.textContent='MONTAJ PARKURU TAMAMLANDI';descEl.textContent='Beş bağımsız 3D nesne başarıyla ayrıldı ve tekrar yerine oturtuldu.';document.querySelector('#progress').textContent='5 / 5';detachBtn.disabled=true;attachBtn.disabled=true;nextBtn.disabled=true;return}
+ const t=tasks[step];taskEl.textContent=t.title;descEl.textContent=t.desc;document.querySelector('#progress').textContent=(step+1)+' / 5';nextBtn.disabled=true;detachBtn.disabled=!selected;attachBtn.disabled=!selected||!detached.has(t.key);
+}
+nextBtn.onclick=()=>{step++;selected=null;selectedGroup=null;detachBtn.disabled=true;attachBtn.disabled=true;renderParts();renderTask();statusEl.textContent='Yeni montaj istasyonu hazır.'};
+detachBtn.onclick=detachSelected;attachBtn.onclick=attachSelected;
+client.init(uid,{success:function(viewer){
+ api=viewer;api.start(()=>api.addEventListener('viewerready',()=>{
+  api.getNodeMap((err,map)=>{
+   if(err){statusEl.textContent='Model nesne ağacı okunamadı.';return}
+   nodes=Array.isArray(map)?map:Object.values(map);
+   renderParts();renderTask();
+   const found=['glass','stem','tray','bowl','hose'].filter(k=>chooseNode(k));
+   statusEl.textContent=found.length+' parça grubu bulundu. Seçilen parçalar modelin gerçek nesne ağacından hareket ettiriliyor.';
+   if(found.length<3){statusEl.textContent='Model açıldı fakat nesne adları parça eşleştirmesi için yeterli değil. Nesne listesinden mevcut düğümleri kontrol et.'}
+  });
+ }));
+},error:function(){statusEl.textContent='Sketchfab 3D modeli yüklenemedi. İnternet bağlantısını kontrol et.'},autostart:1,preload:1,ui_controls:0,ui_infos:0,ui_watermark:1,ui_stop:0,camera:1});
 </script>
 </body>
 </html>
