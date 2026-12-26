@@ -6,7 +6,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - 2–20 oyuncu
 - Oda kodu ve QR ile katılım
 - iOS ve Android arasında çapraz platform oyun
-- İlk oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Nargile Atölyesi
+- Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım
 
 ## Teknoloji
 - Flutter / Dart
@@ -39,6 +39,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Tüm aktif oyuncular oy verdiğinde Gizli Kimlik oylamasını otomatik sonuçlandırma; host bağlantısına bağımlı olmama
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
+- [ ] Çiz Bakalım: 2-8 oyunculu çizim/tahmin oyunu (geliştirme dalında)
 - [x] Nargile Atölyesi için çok oyunculu ekipman tanıma ve güvenli kurulum yarışı
 - [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
@@ -66,6 +67,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0014_charades_wrong_answer_penalty.sql`
    - `supabase/migrations/0015_charades_score_realtime.sql`
    - `supabase/migrations/0016_charades_1000_cards_difficulty.sql`
+   - `supabase/migrations/0017_pictionary_game.sql` (Çiz Bakalım)
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
