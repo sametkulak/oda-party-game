@@ -45,7 +45,6 @@ create table if not exists public.drawing_guesses (
   is_correct boolean not null default false,
   points_awarded integer not null default 0,
   created_at timestamptz not null default now(),
-  unique (room_id, turn_number, user_id)
 );
 
 create table if not exists public.drawing_strokes (
@@ -287,15 +286,18 @@ begin
   if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
   if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
   if exists(select 1 from public.drawing_guesses where room_id=p_room_id
-    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()) then
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
     raise exception 'already_guessed';
   end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
 
   select w.word into v_word from public.drawing_private_words p
   join public.drawing_word_bank w on w.id=p.word_id
   where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
 
-  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iii ssgguuoo cc'),'[^a-z0-9]','','g');
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiisssgguuoocc'),'[^a-z0-9]','','g');
   v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iii ssgguuoo cc'),'[^a-z0-9]','','g');
   v_guess_norm:=replace(v_guess_norm,' ','');
   v_word_norm:=replace(v_word_norm,' ','');
@@ -387,6 +389,10 @@ create or replace function public.advance_expired_pictionary_turns()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
   v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
   v_processed integer:=0;
 begin
   for v_session in
@@ -396,36 +402,29 @@ begin
     order by (gs.state->>'turn_ends_at')::timestamptz
     limit 100 for update of gs skip locked
   loop
-    -- The public transition function is duplicated here so cron does not depend
-    -- on an authenticated client being online.
-    declare
-      v_ids text[];
-      v_next integer;
-      v_next_word public.drawing_word_bank%rowtype;
-      v_next_id uuid;
-    begin
-      v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
-      v_next:=(v_session.state->>'turn_number')::integer+1;
-      if v_next>(v_session.state->>'max_turns')::integer then
-        update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
-          updated_at=now() where room_id=v_session.room_id;
-        update public.rooms set status='finished' where id=v_session.room_id;
-      else
-        v_next_id:=v_ids[v_next]::uuid;
-        select * into v_next_word from public.drawing_word_bank w
-        where not exists(select 1 from public.drawing_private_words p
-          where p.room_id=v_session.room_id and p.word_id=w.id)
-        order by random() limit 1;
-        if v_next_word.id is null then select * into v_next_word from public.drawing_word_bank order by random() limit 1; end if;
-        insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
-        values(v_session.room_id,v_next,v_next_id,v_next_word.id);
-        update public.game_sessions set state=state||jsonb_build_object(
-          'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
-          'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
-          'guessed_user_ids','[]'::jsonb
-        ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
       end if;
-    end;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
     v_processed:=v_processed+1;
   end loop;
   return v_processed;
