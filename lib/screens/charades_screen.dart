@@ -83,8 +83,12 @@ class _CharadesScreenState extends State<CharadesScreen> {
     if (end == null) return;
     final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60);
     if (mounted && left != _remaining) setState(() => _remaining = left);
-    if (left == 0 && _isHost && _state?['phase'] == 'playing' &&
-        !_autoFinishTriggered && !_busy) {
+    final players = List<Map<String, dynamic>>.from(_state?['players'] as List? ?? const []);
+    final currentPlayerId = _state?['current_player_id'] as String?;
+    final currentPlayerDisconnected = players.any((player) =>
+        player['user_id'] == currentPlayerId && player['is_connected'] == false);
+    if ((left == 0 || currentPlayerDisconnected) && _isHost &&
+        _state?['phase'] == 'playing' && !_autoFinishTriggered && !_busy) {
       _autoFinishTriggered = true;
       Future<void>.microtask(() => _run(
         () => OdaBackend.finishCharadesTurn(widget.roomId),
@@ -155,6 +159,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
         .map((player) => player['display_name'] as String? ?? 'Oyuncu')
         .toList();
     final currentName = currentNames.isEmpty ? 'Oyuncu' : currentNames.first;
+    final currentPlayerDisconnected = players.any((player) =>
+        player['user_id'] == current && player['is_connected'] == false);
     final forbidden = List<String>.from(card?['forbidden_words'] as List? ?? const []);
     final target = card?['target_word'] as String? ?? '';
     final category = card?['category'] as String? ?? 'Genel';
@@ -210,6 +216,10 @@ class _CharadesScreenState extends State<CharadesScreen> {
                   Text('TAKIM $team SIRASI', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   const SizedBox(height: 8),
                   Text(currentName, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                  if (currentPlayerDisconnected) ...[
+                    const SizedBox(height: 4),
+                    const Text('Oyuncunun bağlantısı kesildi, tur atlanıyor...', style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+                  ],
                   const SizedBox(height: 14),
                   Text('00:${_remaining.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: _remaining <= 10 ? Colors.orangeAccent : Colors.white)),
                   const SizedBox(height: 6),
