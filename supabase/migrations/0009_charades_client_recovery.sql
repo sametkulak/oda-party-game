@@ -100,7 +100,5 @@ begin
   ),current_round=idx+1,updated_at=now() where room_id=p_room_id;
 end; $$;
 
-revoke all on function public.get_my_charades_state(uuid) from public;
 revoke all on function public.finish_charades_turn(uuid) from public;
-grant execute on function public.get_my_charades_state(uuid) to authenticated;
 grant execute on function public.finish_charades_turn(uuid) to authenticated;
