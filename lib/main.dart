@@ -634,20 +634,17 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
   RealtimeChannel? _channel;
   bool _loading = true;
   bool _busy = false;
-  bool _isHost = false;
+  bool _autoResolving = false;
   late final RoomPresenceService _presence;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _isHost = widget.isHost;
     _presence = RoomPresenceService(
       roomId: widget.roomId,
       initialIsHost: widget.isHost,
-      onHostChanged: (value) {
-        if (mounted) setState(() => _isHost = value);
-      },
+      onHostChanged: (_) {},
     );
     _load();
     _channel = OdaBackend.watchUndercover(widget.roomId, _load);
@@ -660,15 +657,33 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool checkAutoResolve = true}) async {
     try {
       final value = await OdaBackend.fetchUndercoverCard(widget.roomId);
       if (!mounted) return;
       setState(() { _card = value; _loading = false; _error = null; });
+      if (checkAutoResolve) unawaited(_autoResolveIfReady(value));
     } catch (_) {
       if (!mounted) return;
       setState(() { _loading = false; _error = 'Oyun bilgileri alınamadı.'; });
     }
+  }
+
+  Future<void> _autoResolveIfReady(Map<String, dynamic> value) async {
+    if (_autoResolving || !mounted || value['phase'] != 'voting') return;
+    final active = value['active_players'] as int? ?? 0;
+    final votes = value['votes_received'] as int? ?? 0;
+    if (active > 1 && votes < active) return;
+
+    _autoResolving = true;
+    try {
+      await OdaBackend.resolveUndercoverVoting(widget.roomId);
+    } catch (_) {
+      // Another player may have resolved the round first, or the network may retry.
+    } finally {
+      _autoResolving = false;
+    }
+    if (mounted) await _load(checkAutoResolve: false);
   }
 
   void _message(String value) {
@@ -827,11 +842,11 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
             Text(meEliminated ? 'Elendiğin için bu tur oy kullanamazsın.' : hasVoted ? 'Oyun kaydedildi. Diğer oyuncular bekleniyor.' : 'Oyunu kullandıktan sonra değiştiremezsin.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
             const SizedBox(height: 8),
             Text('$votes / $active oy kullanıldı', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFC2E9FF))),
-            if (_isHost) ...[
+            if (votes >= active) ...[
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: !_busy && votes >= active ? () => _run(() async { await OdaBackend.resolveUndercoverVoting(widget.roomId); }, 'Oylama sonuçlandırılamadı.') : null,
-                child: Padding(padding: const EdgeInsets.all(14), child: Text(_busy ? 'Hesaplanıyor...' : 'Oylamayı sonuçlandır')),
+                onPressed: !_busy ? () => _run(() async { await OdaBackend.resolveUndercoverVoting(widget.roomId); }, 'Oylama sonuçlandırılamadı.') : null,
+                child: Padding(padding: const EdgeInsets.all(14), child: Text(_busy ? 'Hesaplanıyor...' : 'Sonuçları göster')),
               ),
             ],
           ],
