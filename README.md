@@ -21,7 +21,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Oyuncu listesini canlı güncelleyen Realtime lobi bağlantısı
 - [x] Oda sahibine özel oyunu başlatma işlemi
 - [x] Oda daveti için QR kod gösterimi
-- [ ] QR kodunu kamerayla tarayıp otomatik katılma
+- [x] Kamerayla QR tarayıp oda kodunu otomatik doldurma
 - [ ] Üç oyunun oynanabilir oyun motorları ve puanlama
 - [ ] Gerçek cihazlarda uçtan uca test
 
