@@ -1145,6 +1145,12 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
     );
   }
 
+  Future<void> _returnHome() async {
+    await RoomSessionStore.clear();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   Widget _finished() => Scaffold(
     appBar: AppBar(title: const Text('Quiz sonuçları')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
@@ -1164,11 +1170,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
         ]),
       )),
       OutlinedButton(
-        onPressed: () async {
-          final navigator = Navigator.of(context);
-          await RoomSessionStore.clear();
-          navigator.popUntil((route) => route.isFirst);
-        },
+        onPressed: _returnHome,
         child: const Text('Ana sayfaya dön'),
       ),
     ])),
