@@ -791,6 +791,15 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('🕵️ Gizli Kimlik')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        if (_error != null) Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFF4A3425), borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Expanded(child: Text('Bağlantı yenilenemedi. İnternet geldiğinde tekrar deneyebilirsin.', style: TextStyle(color: Colors.white70, fontSize: 12))),
+            TextButton(onPressed: _load, child: const Text('Yenile')),
+          ]),
+        ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(finished ? 'OYUN SONU' : 'TUR $round', style: const TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
           Text(finished ? 'Tamamlandı' : phase == 'voting' ? 'Oylama' : 'Kelime turu', style: const TextStyle(color: Colors.white60)),
@@ -1054,6 +1063,15 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('🧠 Hızlı Quiz')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        if (_error != null) Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFF4A3425), borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Expanded(child: Text('Bağlantı yenilenemedi. İnternet geldiğinde tekrar deneyebilirsin.', style: TextStyle(color: Colors.white70, fontSize: 12))),
+            TextButton(onPressed: _load, child: const Text('Yenile')),
+          ]),
+        ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('SORU $number / $total', style: const TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
           Text('00:${_remaining.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: _remaining <= 5 ? Colors.orangeAccent : Colors.white)),
