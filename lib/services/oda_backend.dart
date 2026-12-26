@@ -142,6 +142,111 @@ class OdaBackend {
         .subscribe();
   }
 
+  static Future<Map<String, dynamic>> fetchCurrentQuizQuestion(String roomId) async {
+    final result = await client.rpc(
+      'get_current_quiz_question',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<Map<String, dynamic>> submitQuizAnswer({
+    required String roomId,
+    required int selectedIndex,
+  }) async {
+    final result = await client.rpc(
+      'submit_quiz_answer',
+      params: {
+        'p_room_id': roomId,
+        'p_selected_index': selectedIndex,
+      },
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<Map<String, dynamic>> advanceQuizQuestion(String roomId) async {
+    final result = await client.rpc(
+      'advance_quiz_question',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchQuizScores(String roomId) async {
+    final scores = await client
+        .from('quiz_scores')
+        .select('user_id, score')
+        .eq('room_id', roomId)
+        .order('score', ascending: false);
+    final players = await client
+        .from('room_players')
+        .select('user_id, display_name, is_host')
+        .eq('room_id', roomId);
+    final names = <String, Map<String, dynamic>>{
+      for (final player in players)
+        player['user_id'] as String: Map<String, dynamic>.from(player),
+    };
+    return scores.map((score) {
+      final player = names[score['user_id'] as String] ?? const <String, dynamic>{};
+      return {
+        ...Map<String, dynamic>.from(score),
+        'display_name': player['display_name'] ?? 'Oyuncu',
+        'is_host': player['is_host'] ?? false,
+      };
+    }).toList();
+  }
+
+  static Future<String> fetchRoomStatus(String roomId) async {
+    final result = await client
+        .from('rooms')
+        .select('status')
+        .eq('id', roomId)
+        .single();
+    return result['status'] as String;
+  }
+
+  static RealtimeChannel watchQuiz(
+    String roomId,
+    void Function() onChanged,
+  ) {
+    return client
+        .channel('oda-quiz-$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'quiz_scores',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
   static Future<void> startRoom(String roomId) async {
     await client.rpc('start_room', params: {'p_room_id': roomId});
   }
