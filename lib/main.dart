@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
 
@@ -434,10 +433,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   Widget build(BuildContext context) {
     final code = _room?.code ?? widget.demoCode ?? '------';
-    final gameLabel = games.entries
+    final matchingGames = games.entries
         .where((entry) => entry.value == _room?.gameKey)
-        .map((entry) => entry.key)
-        .firstOrNull ?? 'Hızlı Quiz';
+        .toList();
+    final gameLabel = matchingGames.isEmpty ? 'Hızlı Quiz' : matchingGames.first.key;
     final players = _room?.players ?? const <Map<String, dynamic>>[];
     final isHost = _room?.isHost ?? true;
     final isPlaying = _room?.status == 'playing';
