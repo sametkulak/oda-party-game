@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
 import 'services/room_presence.dart';
+import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
 import 'utils/room_code.dart';
 
@@ -75,8 +76,37 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedGame = 'Hızlı Quiz';
   int _playerLimit = 8;
   bool _busy = false;
+  bool _restoringRoom = false;
 
   bool get _online => OdaBackend.initialized;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_online) {
+      _restoringRoom = true;
+      unawaited(_restoreLastRoom());
+    }
+  }
+
+  Future<void> _restoreLastRoom() async {
+    try {
+      final saved = await RoomSessionStore.load();
+      if (saved == null) return;
+      await OdaBackend.ensureSignedIn();
+      final room = await OdaBackend.fetchRoom(saved.roomId);
+      await OdaBackend.heartbeatRoom(room.id);
+      if (!mounted) return;
+      _playerName = saved.playerName;
+      await _openLobby(roomId: room.id);
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST116') await RoomSessionStore.clear();
+    } catch (_) {
+      // Keep the saved room pointer if the network is temporarily unavailable.
+    } finally {
+      if (mounted) setState(() => _restoringRoom = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -163,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (!mounted || !sheetContext.mounted) return;
                       _playerName = name;
                       Navigator.pop(sheetContext);
-                      _openLobby(roomId: roomId, demoCode: demoCode);
+                      await _openLobby(roomId: roomId, demoCode: demoCode);
                     } catch (error) {
                       _message(_friendlyError(error));
                     } finally {
@@ -244,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final roomId = await OdaBackend.joinRoom(playerName: name, code: code);
                     if (!mounted) return;
                     _playerName = name;
-                    _openLobby(roomId: roomId);
+                    await _openLobby(roomId: roomId);
                   } catch (error) {
                     _message(_friendlyError(error));
                   } finally {
@@ -270,7 +300,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'İşlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.';
   }
 
-  void _openLobby({String? roomId, String? demoCode}) {
+  Future<void> _openLobby({String? roomId, String? demoCode}) async {
+    if (roomId != null) {
+      await RoomSessionStore.save(roomId: roomId, playerName: _playerName);
+    }
+    if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => LobbyScreen(
         playerName: _playerName,
@@ -305,6 +339,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(_online ? 'Çevrimiçi' : 'Önizleme', style: TextStyle(color: _online ? const Color(0xFF67D6A3) : Colors.orangeAccent, fontSize: 12)),
               ],
             ),
+            if (_restoringRoom) ...[
+              const SizedBox(height: 18),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              const Text('Önceki oyun odan geri yükleniyor...', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+            ],
             const SizedBox(height: 34),
             Container(
               padding: const EdgeInsets.all(22),
@@ -323,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _busy ? null : _createRoom,
+                      onPressed: _busy || _restoringRoom ? null : _createRoom,
                       icon: const Icon(Icons.add_circle_outline),
                       label: const Text('Yeni oda oluştur'),
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 17), backgroundColor: const Color(0xFF8061F0), foregroundColor: Colors.white),
@@ -333,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _joinRoom,
+                      onPressed: _busy || _restoringRoom ? null : _joinRoom,
                       icon: const Icon(Icons.qr_code_scanner),
                       label: const Text('Oda koduyla katıl'),
                       style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: .22))),
