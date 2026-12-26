@@ -16,12 +16,13 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 8. `migrations/0008_charades_disconnect_handling.sql`
 9. `migrations/0009_charades_client_recovery.sql`
 10. `migrations/0010_charades_server_timer.sql`
+11. `migrations/0011_quiz_server_timer.sql`
 
 ## Dashboard ayarları
 
 1. Supabase'te yeni bir proje oluştur.
 2. Authentication → Sign In / Providers bölümünden **Anonymous Sign-Ins** özelliğini etkinleştir.
-3. SQL migration dosyalarını yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql`, `pg_cron` uzantısını etkinleştirir ve `oda-charades-turn-advance` adlı 10 saniyelik görevi kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; desteklenen Postgres sürümlerinde 10 saniyelik alt-dakika zamanlaması kullanılabilir.
+3. SQL migration dosyalarını yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql`, `pg_cron` uzantısını etkinleştirir ve `oda-charades-turn-advance` adlı 10 saniyelik görevi kaydeder. `0011_quiz_server_timer.sql`, aynı uzantıyı kullanarak `oda-quick-quiz-question-advance` görevini kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; desteklenen Postgres sürümlerinde 10 saniyelik alt-dakika zamanlaması kullanılabilir.
 4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores` tablolarının `supabase_realtime` içinde bulunduğunu doğrula.
 5. Project Settings → API bölümünden Project URL ve publishable/anon key değerlerini al.
 6. Bu iki değeri Flutter derlemesine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` olarak aktar.
@@ -34,7 +35,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
-- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
+- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
 
 ## Zamanlayıcıyı doğrulama
 
@@ -43,7 +44,7 @@ Migration uygulandıktan sonra SQL Editor'da şu sorguyla görevin kaydedildiği
 ```sql
 select jobid, jobname, schedule, active
 from cron.job
-where jobname = 'oda-charades-turn-advance';
+where jobname in ('oda-charades-turn-advance', 'oda-quick-quiz-question-advance');
 ```
 
 Son çalışmaları görmek için:
@@ -51,8 +52,9 @@ Son çalışmaları görmek için:
 ```sql
 select jobid, status, start_time, end_time, return_message
 from cron.job_run_details
-where jobid = (
-  select jobid from cron.job where jobname = 'oda-charades-turn-advance'
+where jobid in (
+  select jobid from cron.job
+  where jobname in ('oda-charades-turn-advance', 'oda-quick-quiz-question-advance')
 )
 order by start_time desc
 limit 10;
