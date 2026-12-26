@@ -868,6 +868,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
 
   @override
   void dispose() {
+    _presence.dispose();
     _ticker?.cancel();
     if (_channel != null) OdaBackend.leaveChannel(_channel!);
     super.dispose();
