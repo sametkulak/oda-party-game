@@ -457,12 +457,69 @@ class OdaBackend {
     await client.rpc('undo_pictionary_stroke', params: {'p_room_id': roomId});
   }
 
+  static Future<void> broadcastPictionaryPreview({
+    required RealtimeChannel channel,
+    required int turnNumber,
+    required String userId,
+    required List<Map<String, double>> points,
+    required String color,
+    required double width,
+  }) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'stroke_preview',
+        payload: {
+          'turn_number': turnNumber,
+          'user_id': userId,
+          'points': points,
+          'color': color,
+          'width': width,
+        },
+      );
+    } catch (_) {
+      // A dropped preview must never interrupt local drawing.
+    }
+  }
+
+  static Future<void> broadcastPictionaryStrokeEnd(
+    RealtimeChannel channel,
+    String userId,
+    int turnNumber,
+  ) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'stroke_end',
+        payload: {'user_id': userId, 'turn_number': turnNumber},
+      );
+    } catch (_) {
+      // The persisted stroke remains the source of truth.
+    }
+  }
+
   static RealtimeChannel watchPictionary(
     String roomId,
-    void Function() onChanged,
-  ) {
+    void Function() onChanged, {
+    required void Function(Map<String, dynamic>) onStrokePreview,
+    required void Function(Map<String, dynamic>) onStrokeEnd,
+  }) {
     return client
         .channel('oda-pictionary-$roomId')
+        .onBroadcast(
+          event: 'stroke_preview',
+          callback: (payload) => onStrokePreview(
+            Map<String, dynamic>.from(payload['payload'] is Map
+                ? payload['payload'] as Map
+                : payload),
+          ),
+        )
+        .onBroadcast(
+          event: 'stroke_end',
+          callback: (payload) => onStrokeEnd(
+            Map<String, dynamic>.from(payload['payload'] is Map
+                ? payload['payload'] as Map
+                : payload),
+          ),
+        )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
