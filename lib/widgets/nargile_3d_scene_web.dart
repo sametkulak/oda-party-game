@@ -16,15 +16,17 @@ class _Nargile3DSceneState extends State<Nargile3DScene> {
 
   static bool _registered = false;
   static bool _listenerRegistered = false;
+  static ValueChanged<int>? _stepCallback;
 
   @override
   Widget build(BuildContext context) {
+    _stepCallback = widget.onStepCompleted;
     if (!_listenerRegistered) {
       html.window.onMessage.listen((event) {
         try {
           final data = event.data is String ? jsonDecode(event.data as String) : event.data;
           if (data is Map && data['channel'] == 'NargileGame' && data['stepIndex'] is int) {
-            widget.onStepCompleted?.call(data['stepIndex'] as int);
+            _stepCallback?.call(data['stepIndex'] as int);
           }
         } catch (_) {}
       });
