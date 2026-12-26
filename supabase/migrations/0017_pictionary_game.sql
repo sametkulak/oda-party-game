@@ -296,6 +296,7 @@ begin
   select w.word into v_word from public.drawing_private_words p
   join public.drawing_word_bank w on w.id=p.word_id
   where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+  if v_word is null then raise exception 'pictionary_secret_word_missing'; end if;
 
   v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
   v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
