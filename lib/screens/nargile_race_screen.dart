@@ -185,7 +185,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
           : Stack(
               fit: StackFit.expand,
               children: [
-                Positioned.fill(
+                const Positioned.fill(
                   child: ModelViewer(
                     src: 'assets/models/hookah.gltf',
                     alt: 'Cam hazne, metal gövde, tepsi, seramik lüle ve silikon hortumdan oluşan 3D nargile modeli',
@@ -485,8 +485,8 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
                                 ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
