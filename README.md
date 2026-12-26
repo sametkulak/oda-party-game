@@ -62,6 +62,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0012_undercover_host_independent_resolution.sql`
    - `supabase/migrations/0013_rejoin_existing_room.sql`
    - `supabase/migrations/0014_charades_wrong_answer_penalty.sql`
+   - `supabase/migrations/0015_charades_score_realtime.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
