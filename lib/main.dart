@@ -1,6 +1,6 @@
-// ignore: deprecated_member_use
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -689,7 +689,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('SORU $number / $total', style: const TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
-          Text('00:\${_remaining.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: _remaining <= 5 ? Colors.orangeAccent : Colors.white)),
+          Text('00:${_remaining.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: _remaining <= 5 ? Colors.orangeAccent : Colors.white)),
         ]),
         const SizedBox(height: 10),
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _remaining / (q['duration_seconds'] as int? ?? 15), minHeight: 7)),
@@ -748,9 +748,9 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
         ..._scores.asMap().entries.map((entry) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(children: [
-            SizedBox(width: 28, child: Text('\${entry.key + 1}.', style: const TextStyle(color: Colors.white54))),
+            SizedBox(width: 28, child: Text('${entry.key + 1}.', style: const TextStyle(color: Colors.white54))),
             Expanded(child: Text(entry.value['display_name'] as String? ?? 'Oyuncu')),
-            Text('\${entry.value['score'] ?? 0} puan', style: const TextStyle(color: Color(0xFFCFBFFF), fontWeight: FontWeight.bold)),
+            Text('${entry.value['score'] ?? 0} puan', style: const TextStyle(color: Color(0xFFCFBFFF), fontWeight: FontWeight.bold)),
           ]),
         )),
         if (widget.isHost) ...[
@@ -776,10 +776,10 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: entry.key == 0 ? const Color(0xFF3D2D75) : const Color(0xFF211D38), borderRadius: BorderRadius.circular(16)),
         child: Row(children: [
-          Text(entry.key == 0 ? '🥇' : entry.key == 1 ? '🥈' : entry.key == 2 ? '🥉' : '\${entry.key + 1}.', style: const TextStyle(fontSize: 22)),
+          Text(entry.key == 0 ? '🥇' : entry.key == 1 ? '🥈' : entry.key == 2 ? '🥉' : '${entry.key + 1}.', style: const TextStyle(fontSize: 22)),
           const SizedBox(width: 12),
           Expanded(child: Text(entry.value['display_name'] as String? ?? 'Oyuncu')),
-          Text('\${entry.value['score'] ?? 0} puan', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFCFBFFF))),
+          Text('${entry.value['score'] ?? 0} puan', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFCFBFFF))),
         ]),
       )),
       OutlinedButton(onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst), child: const Text('Ana sayfaya dön')),
