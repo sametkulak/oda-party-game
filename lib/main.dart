@@ -637,7 +637,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                       const SizedBox(height: 8),
                       const Icon(Icons.meeting_room_rounded, size: 48, color: Color(0xFF9B7BFF)),
                       const SizedBox(height: 10),
-                      Center(child: Text(isPlaying ? 'Oyun başladı!' : 'Arkadaşlarını bekliyoruz', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+                      Center(child: Text(isPlaying ? 'Oyun başladı!' : (_room?.gameKey == 'nargile_race' && players.length == 1 ? 'Tek başına oynamaya hazırsın!' : 'Arkadaşlarını bekliyoruz'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
                       const SizedBox(height: 5),
                       Center(child: Text('Oda kodu', style: TextStyle(color: Colors.white.withValues(alpha: .6)))),
                       const SizedBox(height: 6),
@@ -705,7 +705,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                           onPressed: _starting ? null : _startGame,
                           child: Padding(
                             padding: const EdgeInsets.all(15),
-                            child: Text(_starting ? 'Başlatılıyor...' : 'Oyunu başlat'),
+                            child: Text(_starting ? 'Başlatılıyor...' : (_room?.gameKey == 'nargile_race' && players.length == 1 ? 'Tek başına başla' : 'Oyunu başlat')),
                           ),
                         ),
                       if (!_demo && !isHost && !isPlaying)
