@@ -68,6 +68,13 @@ class _CharadesScreenState extends State<CharadesScreen> {
     try {
       final value = await OdaBackend.fetchCharadesState(widget.roomId);
       if (!mounted) return;
+
+      // A completed match must never remain as the browser's resumable room.
+      // Clear it as soon as any client observes the finished game phase.
+      if (value['phase'] == 'finished') {
+        await RoomSessionStore.clear();
+      }
+
       final turnEnd = value['turn_ends_at'] as String?;
       if (turnEnd != _lastTurnEnd) {
         _lastTurnEnd = turnEnd;
