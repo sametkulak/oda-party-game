@@ -22,7 +22,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 
 1. Supabase'te yeni bir proje oluştur.
 2. Authentication → Sign In / Providers bölümünden **Anonymous Sign-Ins** özelliğini etkinleştir.
-3. SQL migration dosyalarını yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql`, `pg_cron` uzantısını etkinleştirir ve `oda-charades-turn-advance` adlı 10 saniyelik görevi kaydeder. `0011_quiz_server_timer.sql`, aynı uzantıyı kullanarak `oda-quick-quiz-question-advance` görevini kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; desteklenen Postgres sürümlerinde 10 saniyelik alt-dakika zamanlaması kullanılabilir.
+3. SQL migration dosyalarını yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql`, `pg_cron` uzantısını etkinleştirir ve `oda-charades-turn-advance` adlı 10 saniyelik görevi kaydeder. `0011_quiz_server_timer.sql`, aynı uzantıyı kullanarak `oda-quick-quiz-question-advance` görevini kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; 10 saniyelik alt-dakika zamanlaması için Supabase dokümantasyonunda belirtilen desteklenen Postgres sürümü (15.1.1.61 veya üzeri) gerekir.
 4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores` tablolarının `supabase_realtime` içinde bulunduğunu doğrula.
 5. Project Settings → API bölümünden Project URL ve publishable/anon key değerlerini al.
 6. Bu iki değeri Flutter derlemesine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` olarak aktar.
