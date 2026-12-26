@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -406,8 +407,10 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () async {
+                  final navigator = Navigator.of(context);
                   await RoomSessionStore.clear();
-                  if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+                  if (!mounted) return;
+                  navigator.popUntil((route) => route.isFirst);
                 },
                 icon: const Icon(Icons.home),
                 label: const Text('Ana sayfaya dön'),
