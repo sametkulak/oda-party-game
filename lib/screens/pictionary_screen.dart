@@ -90,7 +90,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
         _error = null;
       });
       _tick();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -105,7 +105,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final raw = _state?['turn_ends_at'] as String?;
     final end = raw == null ? null : DateTime.tryParse(raw);
     if (end == null) return;
-    final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60);
+    final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60).toInt();
     if (mounted && left != _remaining) setState(() => _remaining = left);
     if (left == 0 && _state?['phase'] == 'playing' && !_busy && !_autoFinishTriggered) {
       _autoFinishTriggered = true;
@@ -133,8 +133,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final size = _canvasSize;
     if (size == null || size.width <= 0 || size.height <= 0) return;
     final points = _draft.map((point) => <String, double>{
-      'x': (point.dx / size.width).clamp(0.0, 1.0),
-      'y': (point.dy / size.height).clamp(0.0, 1.0),
+      'x': (point.dx / size.width).clamp(0.0, 1.0).toDouble(),
+      'y': (point.dy / size.height).clamp(0.0, 1.0).toDouble(),
     }).toList();
     final color = _eraser ? '#FFFFFF' : _selectedColor;
     final eraser = _eraser;
@@ -256,6 +256,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       appBar: AppBar(
         title: const Text('🎨 Çiz Bakalım'),
         actions: [
+          if (_isHost) const Padding(padding: EdgeInsets.only(top: 17), child: Text('HOST', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFB7A5FF)))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Text('$_remaining sn', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -312,7 +313,6 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
                           draft: _draft,
                           draftColor: _eraser ? Colors.white : _color(_selectedColor),
                           draftWidth: _strokeWidth,
-                          canvasSize: _canvasSize!,
                           colorParser: _color,
                         ),
                         child: const SizedBox.expand(),
@@ -426,7 +426,6 @@ class _PictionaryPainter extends CustomPainter {
     required this.draft,
     required this.draftColor,
     required this.draftWidth,
-    required this.canvasSize,
     required this.colorParser,
   });
 
@@ -434,7 +433,6 @@ class _PictionaryPainter extends CustomPainter {
   final List<Offset> draft;
   final Color draftColor;
   final double draftWidth;
-  final Size canvasSize;
   final Color Function(String) colorParser;
 
   @override
