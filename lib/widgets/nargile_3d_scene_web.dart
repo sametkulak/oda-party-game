@@ -19,10 +19,14 @@ class _Nargile3DSceneState extends State<Nargile3DScene> {
   static bool _registered = false;
   static bool _listenerRegistered = false;
   static ValueChanged<int>? _stepCallback;
+  static int _initialStep = 0;
+  static int _initialScore = 0;
 
   @override
   Widget build(BuildContext context) {
     _stepCallback = widget.onStepCompleted;
+    _initialStep = widget.initialStep;
+    _initialScore = widget.initialScore;
     if (!_listenerRegistered) {
       html.window.onMessage.listen((event) {
         try {
@@ -40,7 +44,7 @@ class _Nargile3DSceneState extends State<Nargile3DScene> {
         'oda-nargile-3d-scene',
         (int viewId) {
           final frame = html.IFrameElement()
-            ..src = 'nargile-3d.html?step=${widget.initialStep}&score=${widget.initialScore}'
+            ..src = 'nargile-3d.html?step=$_initialStep&score=$_initialScore'
             ..style.border = '0'
             ..style.width = '100%'
             ..style.height = '100%'
