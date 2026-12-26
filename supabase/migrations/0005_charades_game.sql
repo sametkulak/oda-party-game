@@ -92,7 +92,7 @@ begin
   values(p_room_id,v_first,v_card.target_word,v_card.forbidden_words,v_card.category);
   insert into public.game_sessions(room_id,game_key,state,current_round,started_at)
   values(p_room_id,'charades',jsonb_build_object(
-    'phase','playing','player_order',to_jsonb(v_player_ids),'turn_index',0,
+    'player_order',to_jsonb(v_player_ids),'turn_index',0,
     'current_player_id',v_first,'current_team',1,'turn_seconds',60,
     'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
     'round_number',1,'turn_count',0,'max_turns',v_count*2,'phase','playing','correct_count',0
