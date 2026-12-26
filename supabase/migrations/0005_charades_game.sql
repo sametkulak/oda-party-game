@@ -95,7 +95,7 @@ begin
     'phase','playing','player_order',to_jsonb(v_player_ids),'turn_index',0,
     'current_player_id',v_first,'current_team',1,'turn_seconds',60,
     'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
-    'round_number',1,'correct_count',0
+    'round_number',1,'turn_count',0,'max_turns',v_count*2,'phase','playing','correct_count',0
   ),1,now())
   on conflict(room_id) do update set game_key='charades',state=excluded.state,current_round=1,started_at=now(),updated_at=now();
   update public.rooms set status='playing' where id=p_room_id;
@@ -130,7 +130,7 @@ begin
   return jsonb_build_object(
     'my_user_id',me,'current_player_id',s.state->>'current_player_id',
     'current_team',(s.state->>'current_team')::integer,
-    'turn_ends_at',s.state->>'turn_ends_at','turn_started_at',s.state->>'turn_started_at',
+    'phase',s.state->>'phase','turn_ends_at',s.state->>'turn_ends_at','turn_started_at',s.state->>'turn_started_at',
     'turn_seconds',s.state->>'turn_seconds','round_number',s.state->>'round_number',
     'correct_count',s.state->>'correct_count','players',players,'scores',scores,'my_card',card
   );
@@ -172,11 +172,24 @@ declare
   next_id uuid;
   next_team integer;
   c public.charades_deck%rowtype;
+  next_turn_count integer;
 begin
   if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
   if not exists(select 1 from public.rooms where id=p_room_id and host_id=auth.uid()) then raise exception 'host_only'; end if;
   select * into s from public.game_sessions where room_id=p_room_id and game_key='charades' for update;
   if not found then raise exception 'charades_session_not_found'; end if;
+  if s.state->>'phase'='finished' then raise exception 'game_already_finished'; end if;
+
+  next_turn_count:=coalesce((s.state->>'turn_count')::integer,0)+1;
+  if next_turn_count >= coalesce((s.state->>'max_turns')::integer,0) then
+    update public.game_sessions
+      set state=state||jsonb_build_object('phase','finished','turn_count',next_turn_count,'turn_ends_at',now()),
+          updated_at=now()
+      where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
   ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
   idx:=((s.state->>'turn_index')::integer+1)%array_length(ids,1);
   next_id:=ids[idx+1]::uuid;
@@ -188,6 +201,7 @@ begin
   update public.game_sessions set state=state||jsonb_build_object(
     'turn_index',idx,'current_player_id',next_id,'current_team',next_team,
     'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'turn_count',next_turn_count,
     'round_number',(s.state->>'round_number')::integer+1,'correct_count',0
   ),current_round=idx+1,updated_at=now() where room_id=p_room_id;
 end; $$;
