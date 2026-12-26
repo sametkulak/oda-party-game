@@ -41,6 +41,18 @@ jobs:
           cache: true
       - name: Generate iOS platform
         run: flutter create --platforms=ios .
+      - name: Add camera permission description
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          path = Path("ios/Runner/Info.plist")
+          with path.open("rb") as file:
+              data = plistlib.load(file)
+          data["NSCameraUsageDescription"] = "ODA, arkadaşlarının oda QR kodunu tarayarak oyuna katılmak için kamerayı kullanır."
+          with path.open("wb") as file:
+              plistlib.dump(data, file)
+          PY
       - name: Install packages
         run: flutter pub get
       - name: Build iOS simulator app
