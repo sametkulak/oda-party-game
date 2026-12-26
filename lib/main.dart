@@ -1,4 +1,6 @@
 // ignore: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -476,7 +478,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
+          : (isPlaying && !_demo && _room?.gameKey == 'quick_quiz')
+              ? QuickQuizScreen(roomId: widget.roomId!, playerName: widget.playerName, isHost: isHost)
+              : _error != null
               ? Center(child: TextButton(onPressed: _loadRoom, child: Text(_error!)))
               : Padding(
                   padding: const EdgeInsets.all(22),
@@ -546,6 +550,240 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
     );
   }
+}
+
+class QuickQuizScreen extends StatefulWidget {
+  const QuickQuizScreen({super.key, required this.roomId, required this.playerName, required this.isHost});
+  final String roomId;
+  final String playerName;
+  final bool isHost;
+
+  @override
+  State<QuickQuizScreen> createState() => _QuickQuizScreenState();
+}
+
+class _QuickQuizScreenState extends State<QuickQuizScreen> {
+  Map<String, dynamic>? _question;
+  List<Map<String, dynamic>> _scores = [];
+  Map<String, dynamic>? _result;
+  RealtimeChannel? _channel;
+  Timer? _ticker;
+  String _status = 'playing';
+  String? _error;
+  int? _selected;
+  int _remaining = 15;
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _channel = OdaBackend.watchQuiz(widget.roomId, _load);
+    _ticker = Timer.periodic(const Duration(milliseconds: 400), (_) => _tick());
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    if (_channel != null) OdaBackend.leaveChannel(_channel!);
+    super.dispose();
+  }
+
+  void _tick() {
+    final q = _question;
+    if (q == null || _status != 'playing') return;
+    final start = DateTime.tryParse(q['question_started_at'] as String? ?? '');
+    if (start == null) return;
+    final duration = q['duration_seconds'] as int? ?? 15;
+    final left = (duration - DateTime.now().difference(start.toLocal()).inMilliseconds / 1000).ceil().clamp(0, duration);
+    if (left != _remaining && mounted) setState(() => _remaining = left);
+  }
+
+  Future<void> _load() async {
+    try {
+      final status = await OdaBackend.fetchRoomStatus(widget.roomId);
+      final scores = await OdaBackend.fetchQuizScores(widget.roomId);
+      final question = status == 'playing'
+          ? await OdaBackend.fetchCurrentQuizQuestion(widget.roomId)
+          : null;
+      if (!mounted) return;
+      final changed = question?['question_id'] != _question?['question_id'];
+      setState(() {
+        _status = status;
+        _scores = scores;
+        if (changed) {
+          _question = question;
+          _selected = null;
+          _result = null;
+        } else if (question != null) {
+          _question = question;
+        }
+        _loading = false;
+        _error = null;
+      });
+      _tick();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'Oyun verileri alınamadı.'; });
+    }
+  }
+
+  Future<void> _answer(int index) async {
+    if (_selected != null || _busy || _remaining <= 0) return;
+    setState(() { _selected = index; _busy = true; });
+    try {
+      final result = await OdaBackend.submitQuizAnswer(roomId: widget.roomId, selectedIndex: index);
+      if (mounted) setState(() => _result = result);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().contains('already_answered')
+          ? 'Bu soruyu zaten cevapladın.'
+          : e.toString().contains('answer_time_expired')
+              ? 'Cevap süresi doldu.'
+              : 'Cevap gönderilemedi.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      if (!e.toString().contains('already_answered')) setState(() => _selected = null);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _next() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await OdaBackend.advanceQuizQuestion(widget.roomId);
+      await _load();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sonraki soru açılamadı.')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_status == 'finished') return _finished();
+    final q = _question;
+    if (q == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Hızlı Quiz')),
+        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_error ?? 'Soru yüklenemedi.'),
+          FilledButton(onPressed: _load, child: const Text('Yeniden dene')),
+        ])),
+      );
+    }
+
+    final options = List<String>.from(q['options'] as List);
+    final number = q['question_number'] as int? ?? 1;
+    final total = q['total_questions'] as int? ?? 10;
+    final correct = _result?['correct_index'] as int?;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('🧠 Hızlı Quiz')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('SORU $number / $total', style: const TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
+          Text('00:\${_remaining.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: _remaining <= 5 ? Colors.orangeAccent : Colors.white)),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _remaining / (q['duration_seconds'] as int? ?? 15), minHeight: 7)),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF3D2D75), Color(0xFF24203D)]), borderRadius: BorderRadius.circular(22)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((q['category'] as String? ?? 'GENEL').toUpperCase(), style: const TextStyle(color: Color(0xFFCFBFFF), fontSize: 11, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Text(q['question'] as String? ?? '', style: const TextStyle(fontSize: 22, height: 1.3, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        ...List.generate(options.length, (i) {
+          final isCorrect = correct == i;
+          final isWrongPick = correct != null && _selected == i && !isCorrect;
+          final color = isCorrect ? const Color(0xFF174B3A) : isWrongPick ? const Color(0xFF542B3A) : const Color(0xFF211D38);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: color,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: _selected != null || _remaining == 0 || _busy ? null : () => _answer(i),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(17),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: isCorrect ? const Color(0xFF67D6A3) : Colors.white12)),
+                  child: Row(children: [
+                    CircleAvatar(radius: 15, backgroundColor: Colors.white12, child: Text(String.fromCharCode(65 + i))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(options[i], style: const TextStyle(fontWeight: FontWeight.w600))),
+                    if (isCorrect) const Icon(Icons.check_circle, color: Color(0xFF67D6A3)),
+                    if (isWrongPick) const Icon(Icons.cancel, color: Colors.redAccent),
+                    if (_selected == i && _busy && correct == null) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        }),
+        if (_result != null) Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(15)),
+          child: Text(
+            (_result!['correct'] == true ? 'Doğru cevap! +' + (_result!['points_awarded'] ?? 0).toString() + ' puan. ' : 'Yanlış cevap. ') +
+            (_result!['explanation'] as String? ?? ''),
+            style: const TextStyle(height: 1.4),
+          ),
+        ),
+        if (_remaining == 0 && _result == null) const Text('Süre doldu. Sonraki soru için oda sahibi bekleniyor.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 24),
+        const Text('PUAN DURUMU', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold, letterSpacing: 1)),
+        const SizedBox(height: 10),
+        ..._scores.asMap().entries.map((entry) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            SizedBox(width: 28, child: Text('\${entry.key + 1}.', style: const TextStyle(color: Colors.white54))),
+            Expanded(child: Text(entry.value['display_name'] as String? ?? 'Oyuncu')),
+            Text('\${entry.value['score'] ?? 0} puan', style: const TextStyle(color: Color(0xFFCFBFFF), fontWeight: FontWeight.bold)),
+          ]),
+        )),
+        if (widget.isHost) ...[
+          const SizedBox(height: 14),
+          FilledButton(onPressed: _remaining == 0 && !_busy ? _next : null, child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(_busy ? 'Hazırlanıyor...' : number == total ? 'Sonuçları göster' : 'Sonraki soru'),
+          )),
+        ],
+      ])),
+    );
+  }
+
+  Widget _finished() => Scaffold(
+    appBar: AppBar(title: const Text('Quiz sonuçları')),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
+      const SizedBox(height: 20),
+      const Text('🏆', textAlign: TextAlign.center, style: TextStyle(fontSize: 64)),
+      const Text('Oyun tamamlandı!', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 22),
+      ..._scores.asMap().entries.map((entry) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: entry.key == 0 ? const Color(0xFF3D2D75) : const Color(0xFF211D38), borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Text(entry.key == 0 ? '🥇' : entry.key == 1 ? '🥈' : entry.key == 2 ? '🥉' : '\${entry.key + 1}.', style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 12),
+          Expanded(child: Text(entry.value['display_name'] as String? ?? 'Oyuncu')),
+          Text('\${entry.value['score'] ?? 0} puan', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFCFBFFF))),
+        ]),
+      )),
+      OutlinedButton(onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst), child: const Text('Ana sayfaya dön')),
+    ])),
+  );
 }
 
 class QrScannerScreen extends StatefulWidget {
