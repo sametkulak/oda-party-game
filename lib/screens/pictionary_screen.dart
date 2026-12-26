@@ -32,6 +32,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
   String _selectedColor = '#171329';
   double _strokeWidth = 5;
   bool _eraser = false;
+  bool _autoFinishTriggered = false;
+  int? _lastTurnNumber;
   List<Offset> _draft = const [];
   String? _error;
 
@@ -77,6 +79,11 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       final value = await OdaBackend.fetchPictionaryState(widget.roomId);
       if (!mounted) return;
       if (value['phase'] == 'finished') await RoomSessionStore.clear();
+      final turnNumber = value['turn_number'] as int?;
+      if (turnNumber != _lastTurnNumber) {
+        _lastTurnNumber = turnNumber;
+        _autoFinishTriggered = false;
+      }
       setState(() {
         _state = value;
         _loading = false;
@@ -100,7 +107,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     if (end == null) return;
     final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60);
     if (mounted && left != _remaining) setState(() => _remaining = left);
-    if (left == 0 && _state?['phase'] == 'playing' && !_busy) {
+    if (left == 0 && _state?['phase'] == 'playing' && !_busy && !_autoFinishTriggered) {
+      _autoFinishTriggered = true;
       unawaited(_finishTurn());
     }
   }
