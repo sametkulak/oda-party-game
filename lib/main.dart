@@ -385,9 +385,9 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 30),
             const Text('Oyun koleksiyonu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 14),
-            const _GameTile(icon: '🧠', title: 'Hızlı Quiz', subtitle: 'Bilgini ve hızını göster', color: Color(0xFF5543A5)),
-            const _GameTile(icon: '🕵️', title: 'Gizli Kimlik', subtitle: 'Aranızdaki gizli kişiyi bul', color: Color(0xFF315D72)),
-            const _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: Color(0xFF81513F)),
+            _GameTile(icon: '🧠', title: 'Hızlı Quiz', subtitle: 'Bilgini ve hızını göster', color: const Color(0xFF5543A5), onTap: () { setState(() => _selectedGame = 'Hızlı Quiz'); _createRoom(); }),
+            _GameTile(icon: '🕵️', title: 'Gizli Kimlik', subtitle: 'Aranızdaki gizli kişiyi bul', color: const Color(0xFF315D72), onTap: () { setState(() => _selectedGame = 'Gizli Kimlik'); _createRoom(); }),
+            _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
             const SizedBox(height: 24),
             Center(child: Text('2–20 oyuncu  •  iOS + Android', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
             if (!_online) ...[
@@ -402,25 +402,33 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _GameTile extends StatelessWidget {
-  const _GameTile({required this.icon, required this.title, required this.subtitle, required this.color});
+  const _GameTile({required this.icon, required this.title, required this.subtitle, required this.color, required this.onTap});
   final String icon;
   final String title;
   final String subtitle;
   final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(18)),
-      child: Row(
-        children: [
-          Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: color.withValues(alpha: .25), borderRadius: BorderRadius.circular(14)), child: Text(icon, style: const TextStyle(fontSize: 25))),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)), const SizedBox(height: 3), Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12))])),
-          const Icon(Icons.chevron_right, color: Colors.white38),
-        ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(18)),
+          child: Row(
+            children: [
+              Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: color.withValues(alpha: .25), borderRadius: BorderRadius.circular(14)), child: Text(icon, style: const TextStyle(fontSize: 25))),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)), const SizedBox(height: 3), Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12))])),
+              const Icon(Icons.chevron_right, color: Colors.white38),
+            ],
+          ),
+        ),
       ),
     );
   }
