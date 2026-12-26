@@ -775,7 +775,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             const Text('OYUNCULAR', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
-            Text('${players.where((p) => p['is_eliminated'] != true).length} aktif', style: const TextStyle(color: Colors.white54)),
+            Text('${players.where((p) => p['is_eliminated'] != true && p['is_connected'] != false).length} aktif', style: const TextStyle(color: Colors.white54)),
           ]),
           const SizedBox(height: 8),
           ...players.map((player) {
@@ -788,7 +788,11 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
               decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(14), border: Border.all(color: mine ? const Color(0xFF8C70F5) : Colors.white10)),
               child: ListTile(
                 title: Text((player['display_name'] ?? 'Oyuncu').toString() + (mine ? ' (Sen)' : ''), style: TextStyle(color: eliminated ? Colors.white38 : Colors.white, decoration: eliminated ? TextDecoration.lineThrough : null)),
-                subtitle: eliminated ? const Text('Elendi', style: TextStyle(color: Colors.redAccent)) : null,
+                subtitle: eliminated
+                    ? const Text('Elendi', style: TextStyle(color: Colors.redAccent))
+                    : player['is_connected'] == false
+                        ? const Text('Bağlantısı kesildi', style: TextStyle(color: Colors.orangeAccent))
+                        : null,
                 trailing: canVote
                     ? FilledButton.tonal(onPressed: _busy ? null : () => _vote(id), child: const Text('Oy ver'))
                     : mine ? const Icon(Icons.person, color: Color(0xFFB7A5FF)) : null,
