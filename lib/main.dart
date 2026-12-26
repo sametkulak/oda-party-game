@@ -564,10 +564,95 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     final candidate = uri != null && uri.hasQuery
         ? (uri.queryParameters['code'] ?? raw)
         : raw;
-    final match = RegExp(r'[A-Za-z0-9]{6}').firstMatch(candidate);
-    if (match == null) return null;
-    final code = match.group(0)!.toUpperCase();
-    if (!RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$').hasMatch(code)) {
+    final code = candidate.trim().toUpperCase();
+    if (!RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_handled) return;
+    for (final barcode in capture.barcodes) {
+      final code = _extractRoomCode(barcode.rawValue);
+      if (code != null) {
+        _handled = true;
+        Navigator.of(context).pop(code);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Oda QR kodunu tara'),
+        backgroundColor: const Color(0xFF171329),
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(onDetect: _onDetect),
+          Center(
+            child: Container(
+              width: 260,
+              height: 190,
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFFB7A5FF), width: 3),
+                borderRadius: BorderRadius.circular(22),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 36,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .72),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text(
+                'Arkadaşının telefonundaki ODA QR kodunu çerçevenin içine hizala.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlayerRow extends StatelessWidget {
+  const _PlayerRow({required this.name, required this.host});
+  final String name;
+  final bool host;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 17,
+            backgroundColor: Color(0xFF7657E8),
+            child: Icon(Icons.person, color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(name)),
+          if (host)
+            const Text(
+              'Oda sahibi',
+              style: TextStyle(color: Color(0xFFB7A5FF), fontSize: 12),
+            ),
+        ],
+      ),
+    );
+  }
+}
+).hasMatch(code)) {
       return null;
     }
     return code;
