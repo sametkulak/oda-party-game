@@ -44,7 +44,7 @@ create table if not exists public.drawing_guesses (
   guess text not null,
   is_correct boolean not null default false,
   points_awarded integer not null default 0,
-  created_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
 );
 
 create table if not exists public.drawing_strokes (
