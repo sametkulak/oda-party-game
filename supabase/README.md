@@ -23,6 +23,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 15. `migrations/0015_charades_score_realtime.sql`
 16. `migrations/0016_charades_1000_cards_difficulty.sql`
 17. `migrations/0017_charades_no_repeat_turn_advance.sql`
+18. `migrations/0018_nargile_race_game.sql`
 
 ## Dashboard ayarları
 
