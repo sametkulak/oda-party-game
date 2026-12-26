@@ -113,7 +113,7 @@ const parts=[
  {id:'bowl',label:'Seramik başlık',obj:bowl,home:[0,2.38,0],start:[-1.25,2.55,0]},
  {id:'hose',label:'Hortum',obj:hose,home:[0,0,0],start:[1.1,.15,0]}
 ];
-parts.forEach(p=>p.obj.position.set(...p.start));
+const queryParams=new URLSearchParams(location.search);const initialStep=Math.max(0,Math.min(6,Number(queryParams.get('step')||0)));const initialScore=Math.max(0,Number(queryParams.get('score')||0));parts.forEach((p,i)=>p.obj.position.set(...(i<initialStep?p.home:p.start)));if(initialStep>=6){waterMesh.scale.y=.93;waterMesh.position.y=.2712;}
 let active=null,dragging=false,completed=0;
 const tasks=[
  {title:'Cam hazneyi yerleştir',hint:'Şeffaf cam hazneyi gövdenin alt yuvasına sürükle.',id:'base'},
@@ -123,7 +123,7 @@ const tasks=[
  {title:'Hortumu bağla',hint:'Hortum ucunu yan bağlantı noktasına getir.',id:'hose'},
  {title:'Hazne sıvı seviyesini ayarla',hint:'Görsel göstergede işaretli aralığı yakala. Bu yalnızca güvenli bir su seviyesi simülasyonudur.',id:'water'}
 ];
-let step=0,score=0;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
+let step=initialStep,score=initialScore;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
 function drawParts(){partsEl.innerHTML='';parts.forEach(p=>{const b=document.createElement('button');b.className='part'+(active===p.id?' active':'');b.textContent=p.label;b.onclick=()=>{active=p.id;statusEl.textContent='Seçildi: '+p.label+' • Model üzerinde sürükle';drawParts()};partsEl.appendChild(b)})}
 function notifyStep(){const payload={stepIndex:step-1,score};if(window.NargileGame?.postMessage){window.NargileGame.postMessage(JSON.stringify(payload));}window.parent.postMessage({channel:'NargileGame',...payload},'*');}
 function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 6 / 6';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='İSTASYON '+step+' / 6';active=t.id;drawParts();if(t.id==='water'){partsEl.innerHTML='<input id="waterLevel" type="range" min="0" max="100" value="25" style="width:100%;accent-color:#75c8ef"><button id="waterCheck" class="part active">Seviyeyi kontrol et</button>';const slider=document.querySelector('#waterLevel');slider.oninput=()=>{const v=Number(slider.value);waterMesh.scale.y=.35+v/100;waterMesh.position.y=.19+(.14*v/100);};document.querySelector('#waterCheck').onclick=()=>{const v=Number(slider.value);if(v>=52&&v<=64){step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Görsel seviye aralığı yakalandı! +100 puan';notifyStep();setTask()}else{statusEl.textContent='Gösterge hedef aralığın dışında. Yeniden ayarla.'}};}}
