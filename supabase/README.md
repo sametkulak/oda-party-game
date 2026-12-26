@@ -1,19 +1,38 @@
 # Supabase kurulumu (ODA)
 
-Bu klasördeki `migrations/0001_initial_schema.sql` dosyasını Supabase projesinin SQL Editor bölümünde çalıştır.
+Bu klasördeki SQL migration dosyaları uygulamanın veritabanı şemasını, güvenlik politikalarını ve oyun kurallarını oluşturur.
+
+## Kurulum sırası
+
+Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
+
+1. `migrations/0001_initial_schema.sql`
+2. `migrations/0002_room_security_and_start.sql`
+3. `migrations/0003_quick_quiz.sql`
+4. `migrations/0004_undercover_game.sql`
+5. `migrations/0005_charades_game.sql`
+6. `migrations/0006_room_presence_and_host_handoff.sql`
+7. `migrations/0007_undercover_disconnect_handling.sql`
 
 ## Dashboard ayarları
-1. Supabase'de yeni bir proje oluştur.
-2. Authentication > Sign In / Providers bölümünden Anonymous Sign-Ins özelliğini etkinleştir.
-3. SQL Editor'de migration dosyasını çalıştır.
-4. Database > Replication / Publications bölümünden `rooms`, `room_players` ve `game_sessions` tablolarını Realtime yayınına ekle.
-5. Project Settings > API bölümündeki Project URL ve publishable (anon) key değerlerini uygulama yapılandırmasına aktar.
 
-## Güvenlik
+1. Supabase'te yeni bir proje oluştur.
+2. Authentication → Sign In / Providers bölümünden **Anonymous Sign-Ins** özelliğini etkinleştir.
+3. SQL migration dosyalarını yukarıdaki sırayla çalıştır.
+4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores` tablolarının `supabase_realtime` içinde bulunduğunu doğrula.
+5. Project Settings → API bölümünden Project URL ve publishable/anon key değerlerini al.
+6. Bu iki değeri Flutter derlemesine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` olarak aktar.
+
+## Güvenlik ve oyun davranışı
+
 - Service role key kesinlikle mobil uygulamaya veya herkese açık GitHub deposuna konulmaz.
 - İstemci yalnızca publishable/anon key kullanır.
-- Oda oluşturma ve katılma işlemleri doğrulanan RPC fonksiyonları üzerinden yapılır.
-- Gizli oyun rolleri/kelimeleri herkese açık oda satırına yazılmaz; oyun başına oyuncuya özel veri tasarlanmalıdır.
+- Oda oluşturma, katılma, oy başlatma ve oyun puanlama işlemleri sunucu tarafı RPC fonksiyonlarıyla doğrulanır.
+- Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
+- Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
+- Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
+- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz.
 
 ## Mevcut durum
-SQL şeması ilk oda/oyuncu altyapısını hazırlar. Flutter uygulamasına Supabase Auth, RPC çağrıları ve Realtime abonelikleri henüz bağlanmamıştır.
+
+Flutter istemcisi Supabase Auth, RPC ve Realtime bağlantılarını içerir. Ancak bu migration'lar henüz gerçek bir Supabase projesinde çalıştırılıp uçtan uca doğrulanmadı. Gerçek cihaz testi için önce bu kurulumun yapılması gerekir.
