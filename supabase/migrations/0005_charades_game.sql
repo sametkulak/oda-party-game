@@ -148,6 +148,7 @@ begin
   if p_action not in ('correct','skip') then raise exception 'invalid_action'; end if;
   select * into s from public.game_sessions where room_id=p_room_id and game_key='charades' for update;
   if not found then raise exception 'charades_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
   if s.state->>'current_player_id'<>auth.uid()::text then raise exception 'not_your_turn'; end if;
   if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
   team_no:=(s.state->>'current_team')::integer;
