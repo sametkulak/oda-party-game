@@ -157,10 +157,10 @@ begin
   if not found then raise exception 'already_answered'; end if;
 
   if v_points > 0 then
-    insert into public.quiz_scores (room_id, user_id, score)
+    insert into public.quiz_scores as current_score (room_id, user_id, score)
     values (p_room_id, v_user_id, v_points)
     on conflict (room_id, user_id) do update
-      set score = public.quiz_scores.score + excluded.score,
+      set score = current_score.score + excluded.score,
           updated_at = now();
   else
     insert into public.quiz_scores (room_id, user_id, score)
