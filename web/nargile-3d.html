@@ -19,7 +19,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080811;fon
 </head>
 <body>
 <div id="stage"></div>
-<div id="top"><div class="pill">ODA • 3D ATÖLYE</div><div class="pill" id="progress">MONTAJ 0 / 4</div></div>
+<div id="top"><div class="pill">ODA • 3D ATÖLYE</div><div style="display:flex;gap:8px"><div class="pill" id="score">0 PUAN</div><div class="pill" id="progress">MONTAJ 0 / 4</div></div></div>
 <div id="hintRotate">Sahneyi döndür • yakınlaştır • parçayı tutup sürükle</div>
 <div id="bottom"><div id="task">Atölye hazırlanıyor…</div><div id="hint">3D ekipman sahnesi yükleniyor.</div><div id="parts"></div><div id="status"></div></div>
 <script type="module">
@@ -66,14 +66,14 @@ const tasks=[
  {title:'Seramik başlığı yerleştir',hint:'Seramik başlığı tepsinin üstündeki yuvaya oturt.',id:'bowl'},
  {title:'Hortum bağlantısını kontrol et',hint:'Mor hortumu seç ve bağlantı noktasına sürükle.',id:'hose'}
 ];
-let step=0;const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
+let step=0,score=0;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
 function drawParts(){partsEl.innerHTML='';parts.forEach(p=>{const b=document.createElement('button');b.className='part'+(active===p.id?' active':'');b.textContent=p.label;b.onclick=()=>{active=p.id;statusEl.textContent='Seçildi: '+p.label+' • Model üzerinde sürükle';drawParts()};partsEl.appendChild(b)})}
 function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 4 / 4';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='MONTAJ '+step+' / 4';active=t.id;drawParts()}
 setTask();
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let selectedObj=null,offset=new THREE.Vector3();
 function pick(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const targets=[shaft,tray,bowl,hose,mouth];const hits=ray.intersectObjects(targets,true);return hits.length?hits[0].object:null}
 renderer.domElement.addEventListener('pointerdown',e=>{const hit=pick(e);if(!hit)return;const t=tasks[step];if(!t)return;const part=parts.find(p=>p.id===t.id);if(!part||!(hit===part.obj||part.obj.children?.includes(hit)))return;selectedObj=part.obj;dragging=true;controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);statusEl.textContent='Parçayı taşı…'});
-renderer.domElement.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;controls.enabled=true;const t=tasks[step];const p=parts.find(x=>x.id===t.id);if(p){const d=p.obj.position.distanceTo(new THREE.Vector3(...p.home));if(d<.48){p.obj.position.set(...p.home);step++;statusEl.textContent='Parça yuvaya oturdu! +100 puan';setTask()}else{p.obj.position.set(...p.start);statusEl.textContent='Parça yuvaya tam oturmadı. Hedef noktaya yaklaştırıp bırak.'}}selectedObj=null});
+renderer.domElement.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;controls.enabled=true;const t=tasks[step];const p=parts.find(x=>x.id===t.id);if(p){const d=p.obj.position.distanceTo(new THREE.Vector3(...p.home));if(d<.48){p.obj.position.set(...p.home);step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Parça yuvaya oturdu! +100 puan';setTask()}else{p.obj.position.set(...p.start);statusEl.textContent='Parça yuvaya tam oturmadı. Hedef noktaya yaklaştırıp bırak.'}}selectedObj=null});
 renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||!selectedObj)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);const pos=new THREE.Vector3();ray.ray.intersectPlane(plane,pos);selectedObj.position.x=THREE.MathUtils.clamp(pos.x,-1.8,1.8);selectedObj.position.y=THREE.MathUtils.clamp(pos.y,.2,3.4)});
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
