@@ -17,6 +17,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 9. `migrations/0009_charades_client_recovery.sql`
 10. `migrations/0010_charades_server_timer.sql`
 11. `migrations/0011_quiz_server_timer.sql`
+12. `migrations/0012_undercover_host_independent_resolution.sql`
 
 ## Dashboard ayarları
 
@@ -35,7 +36,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
-- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
+- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Tüm aktif oyuncular oy verdiğinde herhangi bir oda üyesi sonucu güvenli biçimde sonuçlandırabilir; hostun çevrimiçi olması gerekmez. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
 
 ## Zamanlayıcıyı doğrulama
 
