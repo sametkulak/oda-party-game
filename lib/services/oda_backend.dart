@@ -336,25 +336,11 @@ class OdaBackend {
   }
 
   static Future<void> startRoom(String roomId, {String? gameKey, String charadesDifficulty = 'mixed'}) async {
-    if (gameKey == 'nargile_race') {
-      await client.rpc('start_nargile_race', params: {'p_room_id': roomId});
-    } else if (gameKey == 'charades') {
+    if (gameKey == 'charades') {
       await client.rpc('start_charades_game', params: {'p_room_id': roomId, 'p_difficulty': charadesDifficulty});
     } else {
       await client.rpc('start_room', params: {'p_room_id': roomId});
     }
-  }
-
-  static Future<Map<String, dynamic>> fetchNargileRaceState(String roomId) async {
-    final result = await client.rpc('get_nargile_race_state', params: {'p_room_id': roomId});
-    return Map<String, dynamic>.from(result as Map);
-  }
-
-  static Future<void> submitNargileRaceStep(String roomId, int stepIndex) async {
-    await client.rpc('submit_nargile_race_step', params: {
-      'p_room_id': roomId,
-      'p_step_index': stepIndex,
-    });
   }
 
   static Future<Map<String, dynamic>> fetchCharadesState(String roomId) async {
