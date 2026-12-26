@@ -448,9 +448,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
       await OdaBackend.startRoom(widget.roomId!);
       await _refreshRoom();
     } catch (error) {
-      final message = error.toString().contains('need_two_players')
-          ? 'Oyunu başlatmak için en az 2 oyuncu gerekli.'
-          : 'Oyun başlatılamadı. Yalnızca oda sahibi başlatabilir.';
+      final message = error.toString().contains('need_three_players')
+          ? 'Gizli Kimlik için en az 3 oyuncu gerekli.'
+          : error.toString().contains('need_two_players')
+              ? 'Oyunu başlatmak için en az 2 oyuncu gerekli.'
+              : 'Oyun başlatılamadı. Yalnızca oda sahibi başlatabilir.';
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _starting = false);
@@ -468,8 +470,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final isHost = _room?.isHost ?? true;
     final isPlaying = _room?.status == 'playing';
 
-    if (isPlaying && !_demo && _room?.gameKey == 'quick_quiz') {
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'quick_quiz') {
       return QuickQuizScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'undercover') {
+      return UndercoverScreen(roomId: widget.roomId!, isHost: isHost);
     }
 
     return Scaffold(
@@ -550,6 +559,208 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     ],
                   ),
                 ),
+    );
+  }
+}
+
+class UndercoverScreen extends StatefulWidget {
+  const UndercoverScreen({super.key, required this.roomId, required this.isHost});
+  final String roomId;
+  final bool isHost;
+  @override
+  State<UndercoverScreen> createState() => _UndercoverScreenState();
+}
+
+class _UndercoverScreenState extends State<UndercoverScreen> {
+  Map<String, dynamic>? _card;
+  RealtimeChannel? _channel;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _channel = OdaBackend.watchUndercover(widget.roomId, _load);
+  }
+
+  @override
+  void dispose() {
+    if (_channel != null) OdaBackend.leaveChannel(_channel!);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final value = await OdaBackend.fetchUndercoverCard(widget.roomId);
+      if (!mounted) return;
+      setState(() { _card = value; _loading = false; _error = null; });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'Oyun bilgileri alınamadı.'; });
+    }
+  }
+
+  void _message(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<void> _run(Future<void> Function() action, String errorMessage) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _load();
+    } catch (_) {
+      _message(errorMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _vote(String targetId) => _run(
+    () async { await OdaBackend.submitUndercoverVote(roomId: widget.roomId, targetId: targetId); },
+    'Oy gönderilemedi. Bu tur oy kullanmış olabilirsin.',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_card == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Gizli Kimlik')),
+        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_error ?? 'Oyun yüklenemedi.'),
+          FilledButton(onPressed: _load, child: const Text('Yeniden dene')),
+        ])),
+      );
+    }
+
+    final data = _card!;
+    final phase = data['phase'] as String? ?? 'describing';
+    final finished = phase == 'results';
+    final role = data['my_role'] as String? ?? 'civilian';
+    final word = data['my_word'] as String? ?? '';
+    final category = data['category'] as String? ?? 'Genel';
+    final myId = data['my_user_id'] as String? ?? '';
+    final hasVoted = data['has_voted'] as bool? ?? false;
+    final votes = data['votes_received'] as int? ?? 0;
+    final active = data['active_players'] as int? ?? 0;
+    final round = data['round'] as int? ?? 1;
+    final players = List<Map<String, dynamic>>.from(data['players'] as List? ?? const []);
+    final result = data['last_result'] is Map
+        ? Map<String, dynamic>.from(data['last_result'] as Map)
+        : null;
+    final revealed = List<Map<String, dynamic>>.from(data['revealed_roles'] as List? ?? const []);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('🕵️ Gizli Kimlik')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(finished ? 'OYUN SONU' : 'TUR $round', style: const TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
+          Text(finished ? 'Tamamlandı' : phase == 'voting' ? 'Oylama' : 'Kelime turu', style: const TextStyle(color: Colors.white60)),
+        ]),
+        const SizedBox(height: 15),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF315D72), Color(0xFF24203D)]), borderRadius: BorderRadius.circular(22)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(finished ? 'ROLÜN' : 'GİZLİ KARTIN', style: const TextStyle(color: Color(0xFFC2E9FF), fontSize: 11, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Text(finished ? (role == 'undercover' ? 'Gizli Kişi' : 'Sivil') : (role == 'undercover' ? 'GİZLİ KİŞİ' : 'SİVİL'), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text('Kategori: $category', style: const TextStyle(color: Colors.white70)),
+            Text(word, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFFC2E9FF))),
+            const SizedBox(height: 8),
+            Text(role == 'undercover' ? 'Kelimen diğer oyuncularınkinden farklı. Şüphe çekmeden tarif et!' : 'Kelimen diğer sivillerle aynı. Gizli kişiyi bulmaya çalış.', style: const TextStyle(color: Colors.white70, height: 1.35)),
+          ]),
+        ),
+        if (result != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: const Color(0xFF292440), borderRadius: BorderRadius.circular(15)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(result['tied'] == true ? 'Oylama berabere kaldı.' : (result['eliminated_name'] ?? 'Bir oyuncu').toString() + ' elendi.', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              ...(result['vote_summary'] as List? ?? const []).map((item) {
+                final row = Map<String, dynamic>.from(item as Map);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(children: [
+                    Expanded(child: Text(row['display_name'] as String? ?? 'Oyuncu')),
+                    Text((row['votes'] ?? 0).toString() + ' oy', style: const TextStyle(color: Color(0xFFC2E9FF))),
+                  ]),
+                );
+              }),
+            ]),
+          ),
+        ],
+        if (finished) ...[
+          const SizedBox(height: 18),
+          const Text('🏆', textAlign: TextAlign.center, style: TextStyle(fontSize: 56)),
+          Text(data['winner'] == 'civilians' ? 'Siviller kazandı!' : 'Gizli kişiler kazandı!', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 20),
+          const Text('ROLLER AÇIKLANDI', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          ...revealed.map((player) {
+            final undercover = player['role_key'] == 'undercover';
+            return ListTile(
+              dense: true,
+              tileColor: const Color(0xFF211D38),
+              title: Text(player['display_name'] as String? ?? 'Oyuncu'),
+              subtitle: Text(player['secret_word'] as String? ?? ''),
+              trailing: Text(undercover ? 'Gizli Kişi' : 'Sivil', style: TextStyle(color: undercover ? Colors.orangeAccent : const Color(0xFF67D6A3))),
+            );
+          }),
+        ] else ...[
+          Text(phase == 'describing' ? 'Sırayla kelimenizi tarif edin. Kelimeyi doğrudan söylemek yok!' : 'Şüphelendiğin oyuncuyu seç. Oylar gizli tutulur.', style: const TextStyle(color: Colors.white70, height: 1.4)),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('OYUNCULAR', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
+            Text(players.where((p) => p['is_eliminated'] != true).length.toString() + ' aktif', style: const TextStyle(color: Colors.white54)),
+          ]),
+          const SizedBox(height: 8),
+          ...players.map((player) {
+            final id = player['user_id'] as String? ?? '';
+            final eliminated = player['is_eliminated'] == true;
+            final mine = id == myId;
+            final canVote = phase == 'voting' && !hasVoted && !eliminated && !mine;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(14), border: Border.all(color: mine ? const Color(0xFF8C70F5) : Colors.white10)),
+              child: ListTile(
+                title: Text((player['display_name'] ?? 'Oyuncu').toString() + (mine ? ' (Sen)' : ''), style: TextStyle(color: eliminated ? Colors.white38 : Colors.white, decoration: eliminated ? TextDecoration.lineThrough : null)),
+                subtitle: eliminated ? const Text('Elendi', style: TextStyle(color: Colors.redAccent)) : null,
+                trailing: canVote
+                    ? FilledButton.tonal(onPressed: _busy ? null : () => _vote(id), child: const Text('Oy ver'))
+                    : mine ? const Icon(Icons.person, color: Color(0xFFB7A5FF)) : null,
+              ),
+            );
+          }),
+          if (phase == 'describing' && widget.isHost) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : () => _run(() => OdaBackend.startUndercoverVoting(widget.roomId), 'Oylama başlatılamadı.'),
+              child: Padding(padding: const EdgeInsets.all(14), child: Text(_busy ? 'Hazırlanıyor...' : 'Oylamayı başlat')),
+            ),
+          ],
+          if (phase == 'voting') ...[
+            const SizedBox(height: 8),
+            Text(hasVoted ? 'Oyun kaydedildi. Diğer oyuncular bekleniyor.' : 'Oyunu kullandıktan sonra değiştiremezsin.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+            const SizedBox(height: 8),
+            Text('$votes / $active oy kullanıldı', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFC2E9FF))),
+            if (widget.isHost) ...[
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: !_busy && votes >= active ? () => _run(() async { await OdaBackend.resolveUndercoverVoting(widget.roomId); }, 'Oylama sonuçlandırılamadı.') : null,
+                child: Padding(padding: const EdgeInsets.all(14), child: Text(_busy ? 'Hesaplanıyor...' : 'Oylamayı sonuçlandır')),
+              ),
+            ],
+          ],
+        ],
+      ])),
     );
   }
 }
