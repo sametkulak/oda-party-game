@@ -684,7 +684,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(color: const Color(0xFF292440), borderRadius: BorderRadius.circular(15)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(result['tied'] == true ? 'Oylama berabere kaldı.' : (result['eliminated_name'] ?? 'Bir oyuncu').toString() + ' elendi.', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(result['tied'] == true ? 'Oylama berabere kaldı.' : '${result['eliminated_name'] ?? 'Bir oyuncu'} elendi.', style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               ...(result['vote_summary'] as List? ?? const []).map((item) {
                 final row = Map<String, dynamic>.from(item as Map);
@@ -692,7 +692,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(children: [
                     Expanded(child: Text(row['display_name'] as String? ?? 'Oyuncu')),
-                    Text((row['votes'] ?? 0).toString() + ' oy', style: const TextStyle(color: Color(0xFFC2E9FF))),
+                    Text('${row['votes'] ?? 0} oy', style: const TextStyle(color: Color(0xFFC2E9FF))),
                   ]),
                 );
               }),
@@ -721,7 +721,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             const Text('OYUNCULAR', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold)),
-            Text(players.where((p) => p['is_eliminated'] != true).length.toString() + ' aktif', style: const TextStyle(color: Colors.white54)),
+            Text('${players.where((p) => p['is_eliminated'] != true).length} aktif', style: const TextStyle(color: Colors.white54)),
           ]),
           const SizedBox(height: 8),
           ...players.map((player) {
