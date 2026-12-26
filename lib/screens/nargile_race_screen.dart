@@ -521,4 +521,3 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
         ),
       );
 }
-}
