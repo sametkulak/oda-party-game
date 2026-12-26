@@ -649,6 +649,8 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
     final active = data['active_players'] as int? ?? 0;
     final round = data['round'] as int? ?? 1;
     final players = List<Map<String, dynamic>>.from(data['players'] as List? ?? const []);
+    final meEliminated = players.any((player) =>
+        player['user_id'] == myId && player['is_eliminated'] == true);
     final result = data['last_result'] is Map
         ? Map<String, dynamic>.from(data['last_result'] as Map)
         : null;
@@ -726,7 +728,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
             final id = player['user_id'] as String? ?? '';
             final eliminated = player['is_eliminated'] == true;
             final mine = id == myId;
-            final canVote = phase == 'voting' && !hasVoted && !eliminated && !mine;
+            final canVote = phase == 'voting' && !hasVoted && !meEliminated && !eliminated && !mine;
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(14), border: Border.all(color: mine ? const Color(0xFF8C70F5) : Colors.white10)),
@@ -748,7 +750,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
           ],
           if (phase == 'voting') ...[
             const SizedBox(height: 8),
-            Text(hasVoted ? 'Oyun kaydedildi. Diğer oyuncular bekleniyor.' : 'Oyunu kullandıktan sonra değiştiremezsin.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+            Text(meEliminated ? 'Elendiğin için bu tur oy kullanamazsın.' : hasVoted ? 'Oyun kaydedildi. Diğer oyuncular bekleniyor.' : 'Oyunu kullandıktan sonra değiştiremezsin.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
             const SizedBox(height: 8),
             Text('$votes / $active oy kullanıldı', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFC2E9FF))),
             if (widget.isHost) ...[
