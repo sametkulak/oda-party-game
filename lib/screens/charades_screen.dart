@@ -22,6 +22,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
   int _remaining = 60;
   bool _loading = true;
   bool _busy = false;
+  bool _autoFinishTriggered = false;
+  String? _lastTurnEnd;
   String? _error;
 
   @override
@@ -43,6 +45,11 @@ class _CharadesScreenState extends State<CharadesScreen> {
     try {
       final value = await OdaBackend.fetchCharadesState(widget.roomId);
       if (!mounted) return;
+      final turnEnd = value['turn_ends_at'] as String?;
+      if (turnEnd != _lastTurnEnd) {
+        _lastTurnEnd = turnEnd;
+        _autoFinishTriggered = false;
+      }
       setState(() {
         _state = value;
         _loading = false;
@@ -64,6 +71,14 @@ class _CharadesScreenState extends State<CharadesScreen> {
     if (end == null) return;
     final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60);
     if (mounted && left != _remaining) setState(() => _remaining = left);
+    if (left == 0 && widget.isHost && _state?['phase'] == 'playing' &&
+        !_autoFinishTriggered && !_busy) {
+      _autoFinishTriggered = true;
+      Future<void>.microtask(() => _run(
+        () => OdaBackend.finishCharadesTurn(widget.roomId),
+        'Süre doldu ancak sıra otomatik değiştirilemedi.',
+      ));
+    }
   }
 
   Future<void> _run(Future<void> Function() action, String errorText) async {
