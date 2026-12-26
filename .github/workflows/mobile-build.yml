@@ -31,7 +31,7 @@ jobs:
           if not gradle.exists():
               gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text()
-          text = re.sub(r"minSdk(?:Version)?\\s*(?:=\\s*)?flutter\\.minSdkVersion", "minSdk = 24" if gradle.suffix == ".kts" else "minSdkVersion 24", text)
+          text = re.sub(r"minSdk(?:Version)?\s*(?:=\s*)?flutter\.minSdkVersion", "minSdk = 24" if gradle.suffix == ".kts" else "minSdkVersion 24", text)
           gradle.write_text(text)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
@@ -79,9 +79,9 @@ jobs:
           import re
           path = Path('ios/Podfile')
           text = path.read_text()
-          text, count = re.subn(r"^#?\\s*platform :ios,.*$", "platform :ios, '15.5'", text, count=1, flags=re.M)
+          text, count = re.subn(r"^#?\s*platform :ios,.*$", "platform :ios, '15.5'", text, count=1, flags=re.M)
           if count == 0:
-              text = "platform :ios, '15.5'\\n" + text
+              text = "platform :ios, '15.5'\n" + text
           path.write_text(text)
           PY
       - name: Install packages
