@@ -238,8 +238,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final scores = List<Map<String, dynamic>>.from(data['scores'] as List? ?? const []);
     final strokes = List<Map<String, dynamic>>.from(data['strokes'] as List? ?? const []);
     final guesses = List<Map<String, dynamic>>.from(data['guesses'] as List? ?? const []);
-    final drawer = players.where((p) => p['user_id'] == drawerId).firstOrNull;
-    final drawerName = drawer?['display_name'] as String? ?? 'Oyuncu';
+    final drawerMatches = players.where((p) => p['user_id'] == drawerId);
+    final drawerName = drawerMatches.isEmpty ? 'Oyuncu' : drawerMatches.first['display_name'] as String? ?? 'Oyuncu';
     final word = data['my_word'] as String?;
     final guessedIds = List<String>.from(data['guessed_user_ids'] as List? ?? const []);
     final winner = scores.isEmpty ? null : scores.first;
