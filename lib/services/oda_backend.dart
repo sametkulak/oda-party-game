@@ -315,8 +315,66 @@ class OdaBackend {
         .subscribe();
   }
 
-  static Future<void> startRoom(String roomId) async {
-    await client.rpc('start_room', params: {'p_room_id': roomId});
+  static Future<void> startRoom(String roomId, {String? gameKey}) async {
+    if (gameKey == 'charades') {
+      await client.rpc('start_charades_game', params: {'p_room_id': roomId});
+    } else {
+      await client.rpc('start_room', params: {'p_room_id': roomId});
+    }
+  }
+
+  static Future<Map<String, dynamic>> fetchCharadesState(String roomId) async {
+    final result = await client.rpc(
+      'get_my_charades_state',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<void> charadesCardAction({
+    required String roomId,
+    required String action,
+  }) async {
+    await client.rpc('charades_card_action', params: {
+      'p_room_id': roomId,
+      'p_action': action,
+    });
+  }
+
+  static Future<void> finishCharadesTurn(String roomId) async {
+    await client.rpc('finish_charades_turn', params: {'p_room_id': roomId});
+  }
+
+  static RealtimeChannel watchCharades(
+    String roomId,
+    void Function() onChanged,
+  ) {
+    return client
+        .channel('oda-charades-$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'charades_scores',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            schema: 'public',
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
   }
 
   static Future<void> leaveChannel(RealtimeChannel channel) async {
