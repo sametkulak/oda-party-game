@@ -661,7 +661,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                       if (!_demo && !isPlaying && isHost && _room?.gameKey == 'charades') ...[
                         const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
-                          value: _charadesDifficulty,
+                          initialValue: _charadesDifficulty,
                           decoration: const InputDecoration(
                             labelText: 'Kelime zorluğu',
                             prefixIcon: Icon(Icons.tune),
