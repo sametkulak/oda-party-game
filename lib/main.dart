@@ -507,9 +507,15 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
       setState(() { _room = room; _loading = false; _error = null; });
       _syncPresenceTimer(room.status);
       _channel ??= OdaBackend.watchRoom(widget.roomId!, () => _refreshRoom());
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = 'Oda bilgileri alınamadı. Yenilemek için dokun.'; });
+      final details = error is PostgrestException
+          ? 'Kod: ${error.code ?? '-'} | ${error.message}'
+          : error.toString();
+      setState(() {
+        _loading = false;
+        _error = 'Oda bilgileri alınamadı. $details';
+      });
     }
   }
 
