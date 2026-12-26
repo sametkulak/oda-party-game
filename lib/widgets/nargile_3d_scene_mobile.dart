@@ -1,0 +1,27 @@
+import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+class Nargile3DScene extends StatefulWidget {
+  const Nargile3DScene({super.key});
+
+  @override
+  State<Nargile3DScene> createState() => _Nargile3DSceneState();
+}
+
+class _Nargile3DSceneState extends State<Nargile3DScene> {
+  late final WebViewController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFF080811))
+      ..loadRequest(Uri.parse(
+        'https://sametkulak.github.io/oda-party-game/nargile-3d.html',
+      ));
+  }
+
+  @override
+  Widget build(BuildContext context) => WebViewWidget(controller: _controller);
+}
