@@ -177,7 +177,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            if (isMyTurn && card != null) ...[
+            if (!gameFinished && isMyTurn && card != null) ...[
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF9B7BFF))),
