@@ -452,6 +452,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   String? _error;
   Timer? _presenceTimer;
   bool _presenceBusy = false;
+  String _charadesDifficulty = 'mixed';
 
   bool get _demo => widget.roomId == null;
 
@@ -552,7 +553,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     if (_demo || _room == null) return;
     setState(() => _starting = true);
     try {
-      await OdaBackend.startRoom(widget.roomId!, gameKey: _room?.gameKey);
+      await OdaBackend.startRoom(widget.roomId!, gameKey: _room?.gameKey, charadesDifficulty: _charadesDifficulty);
       await _refreshRoom();
     } catch (error) {
       final message = error.toString().contains('need_three_players')
@@ -657,6 +658,25 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                         ),
                       ),
                       const Spacer(),
+                      if (!_demo && !isPlaying && isHost && _room?.gameKey == 'charades') ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          value: _charadesDifficulty,
+                          decoration: const InputDecoration(
+                            labelText: 'Kelime zorluğu',
+                            prefixIcon: Icon(Icons.tune),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'mixed', child: Text('🎲 Karışık (kolay + orta + zor)')),
+                            DropdownMenuItem(value: 'easy', child: Text('🟢 Kolay')),
+                            DropdownMenuItem(value: 'medium', child: Text('🟡 Orta')),
+                            DropdownMenuItem(value: 'hard', child: Text('🔴 Zor')),
+                          ],
+                          onChanged: _starting ? null : (value) {
+                            if (value != null) setState(() => _charadesDifficulty = value);
+                          },
+                        ),
+                      ],
                       if (!_demo && !isPlaying && isHost)
                         FilledButton(
                           onPressed: _starting ? null : _startGame,
