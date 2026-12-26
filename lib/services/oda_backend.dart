@@ -142,8 +142,9 @@ class OdaBackend {
         .subscribe();
   }
 
-  static Future<void> heartbeatRoom(String roomId) async {
-    await client.rpc('heartbeat_room', params: {'p_room_id': roomId});
+  static Future<Map<String, dynamic>> heartbeatRoom(String roomId) async {
+    final result = await client.rpc('heartbeat_room', params: {'p_room_id': roomId});
+    return Map<String, dynamic>.from(result as Map);
   }
 
   static Future<void> leaveRoom(String roomId) async {
