@@ -468,6 +468,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final isHost = _room?.isHost ?? true;
     final isPlaying = _room?.status == 'playing';
 
+    if (isPlaying && !_demo && _room?.gameKey == 'quick_quiz') {
+      return QuickQuizScreen(roomId: widget.roomId!, playerName: widget.playerName, isHost: isHost);
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Oyun odası'),
@@ -478,9 +482,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : (isPlaying && !_demo && _room?.gameKey == 'quick_quiz')
-              ? QuickQuizScreen(roomId: widget.roomId!, playerName: widget.playerName, isHost: isHost)
-              : _error != null
+          : _error != null
               ? Center(child: TextButton(onPressed: _loadRoom, child: Text(_error!)))
               : Padding(
                   padding: const EdgeInsets.all(22),
