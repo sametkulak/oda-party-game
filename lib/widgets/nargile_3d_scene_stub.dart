@@ -1,0 +1,11 @@
+import 'package:flutter/material.dart';
+
+class Nargile3DScene extends StatelessWidget {
+  const Nargile3DScene({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+        color: Color(0xFF080811),
+        child: Center(child: Text('3D sahne bu platformda kullanılamıyor')),
+      );
+}
