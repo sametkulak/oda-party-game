@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/oda_backend.dart';
+import '../services/room_presence.dart';
 
 class CharadesScreen extends StatefulWidget {
   const CharadesScreen({super.key, required this.roomId, required this.isHost});
@@ -22,6 +23,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
   int _remaining = 60;
   bool _loading = true;
   bool _busy = false;
+  bool _isHost = false;
+  late final RoomPresenceService _presence;
   bool _autoFinishTriggered = false;
   String? _lastTurnEnd;
   String? _error;
@@ -29,6 +32,14 @@ class _CharadesScreenState extends State<CharadesScreen> {
   @override
   void initState() {
     super.initState();
+    _isHost = widget.isHost;
+    _presence = RoomPresenceService(
+      roomId: widget.roomId,
+      initialIsHost: widget.isHost,
+      onHostChanged: (value) {
+        if (mounted) setState(() => _isHost = value);
+      },
+    );
     _load();
     _channel = OdaBackend.watchCharades(widget.roomId, _load);
     _ticker = Timer.periodic(const Duration(milliseconds: 400), (_) => _tick());
@@ -36,6 +47,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
 
   @override
   void dispose() {
+    _presence.dispose();
     _ticker?.cancel();
     if (_channel != null) OdaBackend.leaveChannel(_channel!);
     super.dispose();
@@ -71,7 +83,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
     if (end == null) return;
     final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60);
     if (mounted && left != _remaining) setState(() => _remaining = left);
-    if (left == 0 && widget.isHost && _state?['phase'] == 'playing' &&
+    if (left == 0 && _isHost && _state?['phase'] == 'playing' &&
         !_autoFinishTriggered && !_busy) {
       _autoFinishTriggered = true;
       Future<void>.microtask(() => _run(
@@ -275,7 +287,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
                   style: const TextStyle(color: Colors.white70, height: 1.5),
                 ),
               ),
-            if (widget.isHost && !gameFinished) ...[
+            if (_isHost && !gameFinished) ...[
               const SizedBox(height: 14),
               FilledButton.tonal(
                 onPressed: _busy ? null : () => _run(
