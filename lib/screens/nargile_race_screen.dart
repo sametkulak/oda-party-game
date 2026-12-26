@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 import '../services/oda_backend.dart';
 import '../services/room_session_store.dart';
 
@@ -177,6 +178,53 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
               Text(done?'Parkur tamamlandı!':'İstasyon ${index+1} / ${challenges.length}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
               const Text('Rakiplerinden önce doğru eşleşmeleri yap.',style:TextStyle(color:Colors.white70)),
             ])),
+          const SizedBox(height:16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF211D38),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFF8066D9)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.view_in_ar_rounded, color: Color(0xFFD5C7FF)),
+                    SizedBox(width: 8),
+                    Text('3D EKİPMAN MASASI', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    height: 300,
+                    child: ModelViewer(
+                      src: 'assets/models/hookah.gltf',
+                      alt: 'Cam hazne, metal gövde, tepsi ve seramik lüleden oluşan 3D nargile ekipmanı',
+                      backgroundColor: const Color(0xFF171326),
+                      cameraControls: true,
+                      autoRotate: true,
+                      autoRotateDelay: 1800,
+                      rotationPerSecond: '18deg',
+                      disableZoom: false,
+                      ar: false,
+                      shadowIntensity: 1,
+                      exposure: 1.15,
+                      cameraOrbit: '25deg 70deg 3.2m',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Modeli parmağınla döndür, iki parmakla yakınlaştır. Bu ilk 3D prototipte parçalar ayrı 3D nesneler; görev içi parça seçme ve sürükleme etkileşimini sonraki aşamada bağlayacağız.',
+                  style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.35),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height:16),
           if(!done) Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:const Color(0xFF211D38),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFF8066D9))),
             child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
