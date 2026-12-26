@@ -1,7 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:model_viewer_plus/model_viewer_plus.dart';
+import '../widgets/nargile_3d_scene.dart';
 import '../services/oda_backend.dart';
 import '../services/room_session_store.dart';
 
@@ -186,22 +186,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
               fit: StackFit.expand,
               children: [
                 const Positioned.fill(
-                  child: ModelViewer(
-                    src: 'assets/models/hookah.gltf',
-                    alt: 'Cam hazne, metal gövde, tepsi, seramik lüle ve silikon hortumdan oluşan 3D nargile modeli',
-                    backgroundColor: const Color(0xFF080811),
-                    cameraControls: true,
-                    autoRotate: true,
-                    autoRotateDelay: 2600,
-                    rotationPerSecond: '12deg',
-                    disableZoom: false,
-                    ar: false,
-                    shadowIntensity: 1.4,
-                    exposure: 1.2,
-                    cameraOrbit: '18deg 72deg 3.1m',
-                    minCameraOrbit: 'auto 25deg 2m',
-                    maxCameraOrbit: 'auto 115deg 5m',
-                  ),
+                  child: const Nargile3DScene(),
                 ),
                 Positioned.fill(
                   child: IgnorePointer(
