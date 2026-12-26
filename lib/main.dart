@@ -1165,8 +1165,9 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
       )),
       OutlinedButton(
         onPressed: () async {
+          final navigator = Navigator.of(context);
           await RoomSessionStore.clear();
-          if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+          navigator.popUntil((route) => route.isFirst);
         },
         child: const Text('Ana sayfaya dön'),
       ),
