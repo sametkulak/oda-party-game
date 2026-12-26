@@ -176,6 +176,13 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
     final players = List<Map<String, dynamic>>.from(
       _state?['players'] as List? ?? const [],
     );
+    final me = _state?['my_user_id'];
+    final mine = players.firstWhere(
+      (p) => p['user_id'] == me,
+      orElse: () => <String, dynamic>{},
+    );
+    final currentStep = mine['step_index'] as int? ?? 0;
+    final currentScore = mine['score'] as int? ?? 0;
     final sorted = [...players]
       ..sort((a, b) {
         final progress = (b['step_index'] as int? ?? 0)
@@ -196,7 +203,11 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
           : Stack(
               fit: StackFit.expand,
               children: [
-                Nargile3DScene(onStepCompleted: _submit3dStep),
+                Nargile3DScene(
+                  initialStep: currentStep,
+                  initialScore: currentScore,
+                  onStepCompleted: _submit3dStep,
+                ),
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
