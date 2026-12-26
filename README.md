@@ -12,9 +12,9 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - Flutter / Dart
 - Supabase Auth (anonim oturum), PostgreSQL ve Realtime
 - QR kodu
-- GitHub Actions ile otomatik analiz, test ve mobil derleme
+- GitHub Actions ile otomatik analiz, test, mobil ve web derlemesi\n- GitHub Pages üzerinden tarayıcıda çalışacak mobil uyumlu web sürümü (PWA hazırlığı)
 
-## Mevcut geliştirme durumu
+## Tarayıcı sürümü\n\nODA, Flutter Web ile iPhone Safari ve Android Chrome üzerinden açılabilecek şekilde derlenir. Her `main` güncellemesinde GitHub Actions web uygulamasını oluşturup GitHub Pages'e yayınlar. İlk yayın için depo ayarlarında **Settings → Pages → Build and deployment → Source: GitHub Actions** seçilmelidir.\n\nYayın adresi: https://sametkulak.github.io/oda-party-game/\n\nSupabase henüz yapılandırılmadıysa web sürümü önizleme modunda açılır; gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmalı, `SUPABASE_URL` ve `SUPABASE_ANON_KEY` GitHub Actions secrets olarak eklenmelidir. QR tarama için tarayıcıya kamera izni verilmesi gerekir.\n\n## Mevcut geliştirme durumu
 - [x] Flutter ana ekranı ve oda oluşturma/katılma arayüzü
 - [x] Supabase anonim oturum açma istemcisi
 - [x] Gerçek oda oluşturma ve oda koduyla katılma RPC çağrıları
@@ -38,7 +38,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Oylama sonucu, eleme ve kazananın sunucu tarafında belirlenmesi
 - [x] Tüm aktif oyuncular oy verdiğinde Gizli Kimlik oylamasını otomatik sonuçlandırma; host bağlantısına bağımlı olmama
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
-- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
+- [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
