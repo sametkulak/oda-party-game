@@ -112,6 +112,17 @@ class _CharadesScreenState extends State<CharadesScreen> {
         : null;
     final players = List<Map<String, dynamic>>.from(data['players'] as List? ?? const []);
     final scores = List<Map<String, dynamic>>.from(data['scores'] as List? ?? const []);
+    final team1Scores = scores.where((item) => item['team'] == 1)
+        .map((item) => item['score'] as int? ?? 0).toList();
+    final team2Scores = scores.where((item) => item['team'] == 2)
+        .map((item) => item['score'] as int? ?? 0).toList();
+    final team1Score = team1Scores.isEmpty ? 0 : team1Scores.first;
+    final team2Score = team2Scores.isEmpty ? 0 : team2Scores.first;
+    final winnerText = team1Score == team2Score
+        ? 'Berabere!'
+        : team1Score > team2Score
+            ? 'Mor Takım kazandı!'
+            : 'Turkuaz Takım kazandı!';
     final currentNames = players
         .where((player) => player['user_id'] == current)
         .map((player) => player['display_name'] as String? ?? 'Oyuncu')
@@ -150,6 +161,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
                     Text('OYUN TAMAMLANDI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                     SizedBox(height: 4),
                     Text('İki turun sonunda skorlar belli oldu.', style: TextStyle(color: Colors.white70)),
+                    SizedBox(height: 8),
+                    Text(winnerText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFFD166))),
                   ],
                 ),
               ),
