@@ -33,9 +33,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
   bool _busy=false;
   String? _error;
   String? _selected;
-  String? _feedback;
   bool _answered=false;
-  bool _dragAccepted=false;
   double _gauge=0.5;
   final Set<int> _cleaned= <int>{};
   final Set<int> _checked= <int>{};
