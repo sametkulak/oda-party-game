@@ -154,7 +154,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFF67D6A3)),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
                     Icon(Icons.emoji_events, color: Color(0xFFFFD166), size: 42),
                     SizedBox(height: 8),
