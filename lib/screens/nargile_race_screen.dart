@@ -35,6 +35,11 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
   String? _selected;
   String? _feedback;
   bool _answered=false;
+  bool _dragAccepted=false;
+  double _gauge=0.5;
+  final Set<int> _cleaned= <int>{};
+  final Set<int> _checked= <int>{};
+  String? _placedPart;
 
   @override
   void initState(){super.initState();_load();_poll=Timer.periodic(const Duration(seconds:2),(_)=>_load());}
@@ -55,27 +60,98 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
     } catch(e){if(mounted)setState(()=>_error='Yarışma bilgisi alınamadı.');}
   }
 
-  Future<void> _choose(String option,int index) async {
+  Future<void> _finishTask(int index) async {
     if(_busy||_answered)return;
-    final challenge=challenges[index];
-    setState(()=>_selected=option);
-    if(option!=challenge.answer){
-      setState(()=>_feedback='Bu parça değil. İpucunu tekrar oku ve başka bir seçim yap.');
-      return;
-    }
-    setState(()=>_feedback='Doğru eşleşme! +100 puan');
-    await Future.delayed(const Duration(milliseconds:650));
-    if(!mounted)return;
     setState(()=>_busy=true);
     try{
       await OdaBackend.submitNargileRaceStep(widget.roomId,index);
       if(mounted)setState(()=>_answered=true);
       await _load();
-      if(mounted)setState(()=>_selected=null);
     }catch(e){
-      if(mounted)setState(()=>_feedback='Adım kaydedilemedi. Tekrar dene.');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Görev kaydedilemedi. Tekrar dene.')));
     }finally{if(mounted)setState(()=>_busy=false);}
   }
+
+  Widget _partChip(String label,IconData icon){
+    return Draggable<String>(
+      data:label,
+      feedback:Material(color:Colors.transparent,child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF7054A5),borderRadius:BorderRadius.circular(14)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:Colors.white),const SizedBox(width:6),Text(label,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold))]))),
+      childWhenDragging:Opacity(opacity:.25,child:_chip(label,icon)),
+      child:_chip(label,icon),
+    );
+  }
+  Widget _chip(String label,IconData icon)=>Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:13),decoration:BoxDecoration(color:const Color(0xFF39304F),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white24)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:const Color(0xFFD5C7FF)),const SizedBox(width:7),Text(label,style:const TextStyle(fontWeight:FontWeight.w600))]));
+  Widget _dropTarget(String label,String expected,IconData icon){
+    return DragTarget<String>(
+      onWillAcceptWithDetails:(d)=>d.data==expected,
+      onAcceptWithDetails:(d)=>setState(()=>_placedPart=d.data),
+      builder:(context,candidates,rejected)=>AnimatedContainer(duration:const Duration(milliseconds:200),width:150,height:112,decoration:BoxDecoration(color:_placedPart==expected?const Color(0xFF174936):const Color(0xFF151222),borderRadius:BorderRadius.circular(18),border:Border.all(color:candidates.isNotEmpty?const Color(0xFF9D86F5):Colors.white30,width:2)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_placedPart==expected?Icons.check_circle:icon,size:32,color:_placedPart==expected?const Color(0xFF7EE0A8):const Color(0xFFBDA9FF)),const SizedBox(height:6),Text(_placedPart==expected?expected:label,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold))])),
+    );
+  }
+
+  Widget _miniGame(int index){
+    switch(index){
+      case 0:
+        return Column(children:[
+          const Text('Sürükle ve doğru yuvaya bırak',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:18),
+          _dropTarget('Gövde yuvası','Gövde',Icons.vertical_align_bottom),
+          const SizedBox(height:18),
+          Wrap(alignment:WrapAlignment.center,spacing:10,runSpacing:10,children:[
+            _partChip('Tepsi',Icons.circle_outlined),_partChip('Gövde',Icons.height),_partChip('Hortum',Icons.cable),_partChip('Maşa',Icons.build),
+          ]),
+          if(_placedPart=='Gövde')_successButton(index,'Gövde doğru yerleşti! Devam et'),
+        ]);
+      case 1:
+        return Column(children:[
+          const Text('Dokunup kaydırarak seviye göstergesini ayarla',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:18),
+          Container(height:150,width:110,decoration:BoxDecoration(border:Border.all(color:Colors.white54,width:3),borderRadius:BorderRadius.circular(28),color:Colors.white.withValues(alpha:.04)),child:Stack(alignment:Alignment.bottomCenter,children:[
+            AnimatedContainer(duration:const Duration(milliseconds:180),height:120*_gauge,width:104,decoration:const BoxDecoration(color:Color(0xFF5A9BC5),borderRadius:BorderRadius.vertical(bottom:Radius.circular(24)))),
+            Positioned(top:38,child:Container(width:112,height:3,color:const Color(0xFF9BE3B4))),
+            const Positioned(top:12,child:Text('GÜVENLİ İŞARET',style:TextStyle(fontSize:9,color:Colors.white))),
+          ])),
+          Slider(value:_gauge,min:.1,max:.95,onChanged:(v)=>setState(()=>_gauge=v)),
+          Text((_gauge-.5).abs()<.07?'İşaret hizasında': 'İşareti hizala',style:const TextStyle(color:Colors.white70)),
+          if((_gauge-.5).abs()<.07)_successButton(index,'Seviye kontrolünü tamamla'),
+        ]);
+      case 2:
+        return Column(children:[
+          const Text('Tepsiyi gövdenin üstüne sürükle',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:18),
+          _dropTarget('Tepsi yuvası','Tepsi',Icons.circle_outlined),
+          const SizedBox(height:18),
+          Wrap(spacing:12,children:[_partChip('Hortum',Icons.cable),_partChip('Tepsi',Icons.circle_outlined),_partChip('Conta',Icons.circle)]),
+          if(_placedPart=='Tepsi')_successButton(index,'Tepsi yerine oturdu'),
+        ]);
+      case 3:
+        return Column(children:[
+          const Text('Başlık şeklini seç ve dokun',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:16),
+          Wrap(alignment:WrapAlignment.center,spacing:14,runSpacing:14,children:[
+            _shapeChoice('Başlık',Icons.rice_bowl_rounded,index),_shapeChoice('Tepsi',Icons.circle_outlined,index),_shapeChoice('Gövde',Icons.height,index),
+          ]),
+        ]);
+      case 4:
+        return Column(children:[
+          const Text('Bağlantı noktalarındaki temizlik ve conta kontrol noktalarına dokun',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:18),
+          Wrap(alignment:WrapAlignment.center,spacing:12,runSpacing:12,children:List.generate(4,(i)=>InkWell(onTap:()=>setState(()=>_cleaned.add(i)),child:AnimatedContainer(duration:const Duration(milliseconds:180),width:105,height:90,decoration:BoxDecoration(color:_cleaned.contains(i)?const Color(0xFF174936):const Color(0xFF39304F),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white24)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_cleaned.contains(i)?Icons.check_circle:Icons.cleaning_services,color:_cleaned.contains(i)?const Color(0xFF7EE0A8):const Color(0xFFBDA9FF)),Text('Kontrol ${i+1}',style:const TextStyle(fontSize:12))])))),
+          ),
+          if(_cleaned.length==4)_successButton(index,'Tüm noktalar temiz ve sağlam'),
+        ]);
+      default:
+        const labels=['Parçalar temiz','Çatlak kontrolü','Conta sağlam','Bağlantılar sabit'];
+        return Column(children:[
+          const Text('Son güvenlik kontrolünü tamamla',style:TextStyle(color:Colors.white70)),
+          const SizedBox(height:12),
+          ...List.generate(labels.length,(i)=>CheckboxListTile(value:_checked.contains(i),onChanged:(v)=>setState(()=>v==true?_checked.add(i):_checked.remove(i)),title:Text(labels[i]),activeColor:const Color(0xFF7EE0A8),contentPadding:EdgeInsets.zero)),
+          if(_checked.length==4)_successButton(index,'Son kontrolü bitir'),
+        ]);
+    }
+  }
+  Widget _successButton(int index,String label)=>Padding(padding:const EdgeInsets.only(top:18),child:FilledButton.icon(onPressed:_busy?null:()=>_finishTask(index),icon:const Icon(Icons.check_circle),label:Text(label)));
+  Widget _shapeChoice(String label,IconData icon,int index)=>InkWell(onTap:()=>label=='Başlık'?_finishTask(index):ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bu parça değil, tekrar dene.'))),child:Container(width:100,height:100,decoration:BoxDecoration(color:const Color(0xFF39304F),borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.white24)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,size:38,color:const Color(0xFFD5C7FF)),Text(label)])));
 
   @override
   Widget build(BuildContext context){
@@ -116,23 +192,9 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
                 Text(challenge.question,textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
               ])),
               const SizedBox(height:16),
-              ...challenge.options.map((option){
-                final selected=_selected==option;
-                final correct=option==challenge.answer;
-                final showCorrect=_feedback?.startsWith('Doğru')==true && correct;
-                return Padding(padding:const EdgeInsets.only(bottom:9),child:InkWell(
-                  borderRadius:BorderRadius.circular(14),
-                  onTap:()=>_choose(option,index),
-                  child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:14,vertical:15),decoration:BoxDecoration(
-                    color:showCorrect?const Color(0xFF174936):selected?const Color(0xFF51406F):const Color(0xFF302A45),
-                    borderRadius:BorderRadius.circular(14),border:Border.all(color:showCorrect?const Color(0xFF76D6A2):selected?const Color(0xFFBDA9FF):Colors.white12)),
-                    child:Row(children:[Icon(showCorrect?Icons.check_circle:Icons.radio_button_unchecked,color:showCorrect?const Color(0xFF76D6A2):Colors.white54),const SizedBox(width:12),Expanded(child:Text(option,style:const TextStyle(fontWeight:FontWeight.w600))),if(showCorrect)const Text('+100',style:TextStyle(color:Color(0xFF76D6A2),fontWeight:FontWeight.bold))]),
-                  ),
-                ));
-              }),
-              if(_feedback!=null) Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:_feedback!.startsWith('Doğru')?const Color(0xFF174936):const Color(0xFF513A32),borderRadius:BorderRadius.circular(12)),child:Text(_feedback!,style:const TextStyle(fontWeight:FontWeight.w600))),
-              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:Text(challenge.explanation,style:const TextStyle(color:Colors.white70,height:1.4))),
-              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:FilledButton(onPressed:()=>setState(()=>_feedback=null),child:const Text('Sonraki istasyon'))),
+              _miniGame(index),
+              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:Text('Görev tamamlandı! ${challenge.explanation}',style:const TextStyle(color:Colors.white70,height:1.4))),
+              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:FilledButton(onPressed:()=>setState(()=>_answered=false),child:const Text('Sonraki istasyon'))),
             ]))
           else Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:const Color(0xFF174536),borderRadius:BorderRadius.circular(18)),child:Column(children:[const Icon(Icons.emoji_events_rounded,size:54,color:Color(0xFFFFD477)),const SizedBox(height:8),const Text('Parkuru tamamladın!',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),Text('Toplam puanın: ${mine['score']??0}',style:const TextStyle(fontSize:18))])),
           const SizedBox(height:20),
