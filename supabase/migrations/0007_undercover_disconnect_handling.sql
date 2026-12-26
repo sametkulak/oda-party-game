@@ -53,8 +53,15 @@ begin
     and rp.is_connected and rp.last_seen_at >= now() - interval '60 seconds';
 
   select count(*) into v_votes_received
-  from public.undercover_votes
-  where room_id = p_room_id and round_number = v_round;
+  from public.undercover_votes v
+  join public.room_players voter on voter.room_id = v.room_id and voter.user_id = v.voter_id
+  join public.room_players target on target.room_id = v.room_id and target.user_id = v.target_id
+  join public.undercover_roles voter_role on voter_role.room_id = v.room_id and voter_role.user_id = v.voter_id
+  join public.undercover_roles target_role on target_role.room_id = v.room_id and target_role.user_id = v.target_id
+  where v.room_id = p_room_id and v.round_number = v_round
+    and not voter_role.is_eliminated and not target_role.is_eliminated
+    and voter.is_connected and voter.last_seen_at >= now() - interval '60 seconds'
+    and target.is_connected and target.last_seen_at >= now() - interval '60 seconds';
 
   select exists (
     select 1 from public.undercover_votes
