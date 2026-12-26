@@ -247,6 +247,74 @@ class OdaBackend {
         .subscribe();
   }
 
+  static Future<Map<String, dynamic>> fetchUndercoverCard(String roomId) async {
+    final result = await client.rpc(
+      'get_my_undercover_card',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<void> startUndercoverVoting(String roomId) async {
+    await client.rpc(
+      'start_undercover_voting',
+      params: {'p_room_id': roomId},
+    );
+  }
+
+  static Future<Map<String, dynamic>> submitUndercoverVote({
+    required String roomId,
+    required String targetId,
+  }) async {
+    final result = await client.rpc(
+      'submit_undercover_vote',
+      params: {
+        'p_room_id': roomId,
+        'p_target_id': targetId,
+      },
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<Map<String, dynamic>> resolveUndercoverVoting(String roomId) async {
+    final result = await client.rpc(
+      'resolve_undercover_voting',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static RealtimeChannel watchUndercover(
+    String roomId,
+    void Function() onChanged,
+  ) {
+    return client
+        .channel('oda-undercover-$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
   static Future<void> startRoom(String roomId) async {
     await client.rpc('start_room', params: {'p_room_id': roomId});
   }
