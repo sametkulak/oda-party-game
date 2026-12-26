@@ -109,10 +109,11 @@ class _CharadesScreenState extends State<CharadesScreen> {
         : null;
     final players = List<Map<String, dynamic>>.from(data['players'] as List? ?? const []);
     final scores = List<Map<String, dynamic>>.from(data['scores'] as List? ?? const []);
-    final currentName = players
+    final currentNames = players
         .where((player) => player['user_id'] == current)
         .map((player) => player['display_name'] as String? ?? 'Oyuncu')
-        .firstOrNull ?? 'Oyuncu';
+        .toList();
+    final currentName = currentNames.isEmpty ? 'Oyuncu' : currentNames.first;
     final forbidden = List<String>.from(card?['forbidden_words'] as List? ?? const []);
     final target = card?['target_word'] as String? ?? '';
     final category = card?['category'] as String? ?? 'Genel';
@@ -264,8 +265,9 @@ class _CharadesScreenState extends State<CharadesScreen> {
   }
 
   Widget _scoreCard(String title, List<Map<String, dynamic>> scores, int team) {
-    final score = scores.where((item) => item['team'] == team)
-        .map((item) => item['score'] as int? ?? 0).firstOrNull ?? 0;
+    final teamScores = scores.where((item) => item['team'] == team)
+        .map((item) => item['score'] as int? ?? 0).toList();
+    final score = teamScores.isEmpty ? 0 : teamScores.first;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(15)),
