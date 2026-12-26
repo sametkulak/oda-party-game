@@ -5,7 +5,9 @@ import 'dart:ui_web' as ui;
 import 'package:flutter/material.dart';
 
 class Nargile3DScene extends StatefulWidget {
-  const Nargile3DScene({super.key, this.onStepCompleted});
+  const Nargile3DScene({super.key, this.onStepCompleted, this.initialStep = 0, this.initialScore = 0});
+  final int initialStep;
+  final int initialScore;
   final ValueChanged<int>? onStepCompleted;
 
   @override
@@ -38,7 +40,7 @@ class _Nargile3DSceneState extends State<Nargile3DScene> {
         'oda-nargile-3d-scene',
         (int viewId) {
           final frame = html.IFrameElement()
-            ..src = 'nargile-3d.html'
+            ..src = 'nargile-3d.html?step=${widget.initialStep}&score=${widget.initialScore}'
             ..style.border = '0'
             ..style.width = '100%'
             ..style.height = '100%'
