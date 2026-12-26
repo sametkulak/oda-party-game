@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/oda_backend.dart';
 
@@ -110,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: _selectedGame,
+                initialValue: _selectedGame,
                 decoration: const InputDecoration(labelText: 'Oyun'),
                 items: const [
                   DropdownMenuItem(value: 'Hızlı Quiz', child: Text('🧠  Hızlı Quiz')),
@@ -152,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       } else {
                         demoCode = 'DEMO42';
                       }
-                      if (!mounted) return;
+                      if (!mounted || !sheetContext.mounted) return;
                       _playerName = name;
                       Navigator.pop(sheetContext);
                       _openLobby(roomId: roomId, demoCode: demoCode);
@@ -410,7 +411,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void dispose() {
     final channel = _channel;
-    if (channel != null) OdaBackend.leaveChannel(channel);
+    if (channel != null) {\n      OdaBackend.leaveChannel(channel);\n    }
     super.dispose();
   }
 
