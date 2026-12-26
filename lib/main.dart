@@ -10,7 +10,6 @@ import 'services/oda_backend.dart';
 import 'services/room_presence.dart';
 import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
-import 'screens/nargile_race_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -61,7 +60,6 @@ const games = <String, String>{
   'Hızlı Quiz': 'quick_quiz',
   'Gizli Kimlik': 'undercover',
   'Anlat Bakalım': 'charades',
-  'Nargile Atölyesi': 'nargile_race',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -149,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Text('Yeni oda oluştur', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('Arkadaşlarını davet et veya Nargile Atölyesi’ni tek başına oyna.'),
+              const Text('Arkadaşlarını davet et ve oyunu başlat.'),
               const SizedBox(height: 20),
               TextField(
                 controller: _nameController,
@@ -164,24 +162,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Hızlı Quiz', child: Text('🧠  Hızlı Quiz')),
                   DropdownMenuItem(value: 'Gizli Kimlik', child: Text('🕵️  Gizli Kimlik')),
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
-                  DropdownMenuItem(value: 'Nargile Atölyesi', child: Text('🫧  Nargile Atölyesi')),
                 ],
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
-                  if (_selectedGame == 'Nargile Atölyesi') {
-                    _playerLimit = 1;
-                  } else if (_playerLimit < 2) {
-                    _playerLimit = 2;
-                  }
                 }),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: Text(_selectedGame == 'Nargile Atölyesi' ? 'Oyun modu' : 'Oyuncu sınırı')),
-                  IconButton(onPressed: _playerLimit > (_selectedGame == 'Nargile Atölyesi' ? 1 : 2) ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
-                  Text(_selectedGame == 'Nargile Atölyesi' ? 'Tek kişilik' : '$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(onPressed: _playerLimit < 20 && _selectedGame != 'Nargile Atölyesi' ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  const Expanded(child: Text('Oyuncu sınırı')),
+                  IconButton(onPressed: _playerLimit > 2 ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
+                  Text('$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  IconButton(onPressed: _playerLimit < 20 ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -611,12 +603,6 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         _room?.gameKey == 'charades') {
       return CharadesScreen(roomId: widget.roomId!, isHost: isHost);
     }
-    if (!_demo &&
-        (isPlaying || _room?.status == 'finished') &&
-        _room?.gameKey == 'nargile_race') {
-      return NargileRaceScreen(roomId: widget.roomId!);
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Oyun odası'),
@@ -637,7 +623,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                       const SizedBox(height: 8),
                       const Icon(Icons.meeting_room_rounded, size: 48, color: Color(0xFF9B7BFF)),
                       const SizedBox(height: 10),
-                      Center(child: Text(isPlaying ? 'Oyun başladı!' : (_room?.gameKey == 'nargile_race' && players.length == 1 ? 'Tek başına oynamaya hazırsın!' : 'Arkadaşlarını bekliyoruz'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+                      Center(child: Text(isPlaying ? 'Oyun başladı!' : 'Arkadaşlarını bekliyoruz', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
                       const SizedBox(height: 5),
                       Center(child: Text('Oda kodu', style: TextStyle(color: Colors.white.withValues(alpha: .6)))),
                       const SizedBox(height: 6),
@@ -705,7 +691,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                           onPressed: _starting ? null : _startGame,
                           child: Padding(
                             padding: const EdgeInsets.all(15),
-                            child: Text(_starting ? 'Başlatılıyor...' : (_room?.gameKey == 'nargile_race' && players.length == 1 ? 'Tek başına başla' : 'Oyunu başlat')),
+                            child: Text(_starting ? 'Başlatılıyor...' : 'Oyunu başlat'),
                           ),
                         ),
                       if (!_demo && !isHost && !isPlaying)
