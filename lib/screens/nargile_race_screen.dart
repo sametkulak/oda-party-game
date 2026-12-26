@@ -153,105 +153,372 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
   Widget _shapeChoice(String label,IconData icon,int index)=>InkWell(onTap:()=>label=='Başlık'?_finishTask(index):ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bu parça değil, tekrar dene.'))),child:Container(width:100,height:100,decoration:BoxDecoration(color:const Color(0xFF39304F),borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.white24)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,size:38,color:const Color(0xFFD5C7FF)),Text(label)])));
 
   @override
-  Widget build(BuildContext context){
-    final players=List<Map<String,dynamic>>.from(_state?['players'] as List? ?? const []);
-    final me=_state?['my_user_id'];
-    final mine=players.firstWhere((p)=>p['user_id']==me,orElse:()=>{});
-    final index=(mine['step_index'] as int?)??0;
-    final done=index>=challenges.length;
-    final challenge=challenges[done?challenges.length-1:index];
-    final sorted=[...players]..sort((a,b){
-      final progress=(b['step_index'] as int? ?? 0).compareTo(a['step_index'] as int? ?? 0);
-      return progress!=0?progress:(b['score'] as int? ?? 0).compareTo(a['score'] as int? ?? 0);
-    });
+  Widget build(BuildContext context) {
+    final players = List<Map<String, dynamic>>.from(
+      _state?['players'] as List? ?? const [],
+    );
+    final me = _state?['my_user_id'];
+    final mine = players.firstWhere(
+      (p) => p['user_id'] == me,
+      orElse: () => <String, dynamic>{},
+    );
+    final index = (mine['step_index'] as int?) ?? 0;
+    final done = index >= challenges.length;
+    final challenge = challenges[done ? challenges.length - 1 : index];
+    final sorted = [...players]
+      ..sort((a, b) {
+        final progress = (b['step_index'] as int? ?? 0)
+            .compareTo(a['step_index'] as int? ?? 0);
+        return progress != 0
+            ? progress
+            : (b['score'] as int? ?? 0).compareTo(a['score'] as int? ?? 0);
+      });
+
     return Scaffold(
-      appBar:AppBar(title:const Text('🫧 Nargile Atölyesi • Yarış')),
-      body:_state==null?Center(child:_error!=null?Text(_error!):const CircularProgressIndicator()):ListView(
-        padding:const EdgeInsets.all(16),
-        children:[
-          Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF392B60),Color(0xFF201B35)]),borderRadius:BorderRadius.circular(22)),
-            child:Column(children:[
-              Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('USTALIK PARKURU',style:TextStyle(letterSpacing:1.4,fontWeight:FontWeight.bold,color:Color(0xFFD5C7FF))),Text('${mine['score']??0} PUAN',style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xFFFFD477)))]),
-              const SizedBox(height:14),
-              Row(children:List.generate(challenges.length,(i)=>Expanded(child:Container(height:7,margin:const EdgeInsets.symmetric(horizontal:2),decoration:BoxDecoration(color:i<index?const Color(0xFF8DE0B2):Colors.white24,borderRadius:BorderRadius.circular(8)))))),
-              const SizedBox(height:8),
-              Text(done?'Parkur tamamlandı!':'İstasyon ${index+1} / ${challenges.length}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-              const Text('Rakiplerinden önce doğru eşleşmeleri yap.',style:TextStyle(color:Colors.white70)),
-            ])),
-          const SizedBox(height:16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF211D38),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFF8066D9)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFF080811),
+      body: _state == null
+          ? Center(
+              child: _error != null
+                  ? Text(_error!)
+                  : const CircularProgressIndicator(),
+            )
+          : Stack(
+              fit: StackFit.expand,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.view_in_ar_rounded, color: Color(0xFFD5C7FF)),
-                    SizedBox(width: 8),
-                    Text('3D EKİPMAN MASASI', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
-                  ],
+                Positioned.fill(
+                  child: ModelViewer(
+                    src: 'assets/models/hookah.gltf',
+                    alt: 'Cam hazne, metal gövde, tepsi, seramik lüle ve silikon hortumdan oluşan 3D nargile modeli',
+                    backgroundColor: const Color(0xFF080811),
+                    cameraControls: true,
+                    autoRotate: true,
+                    autoRotateDelay: 2600,
+                    rotationPerSecond: '12deg',
+                    disableZoom: false,
+                    ar: false,
+                    shadowIntensity: 1.4,
+                    exposure: 1.2,
+                    cameraOrbit: '18deg 72deg 3.1m',
+                    minCameraOrbit: 'auto 25deg 2m',
+                    maxCameraOrbit: 'auto 115deg 5m',
+                  ),
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: const SizedBox(
-                    height: 300,
-                    child: ModelViewer(
-                      src: 'assets/models/hookah.gltf',
-                      alt: 'Cam hazne, metal gövde, tepsi ve seramik lüleden oluşan 3D nargile ekipmanı',
-                      backgroundColor: const Color(0xFF171326),
-                      cameraControls: true,
-                      autoRotate: true,
-                      autoRotateDelay: 1800,
-                      rotationPerSecond: '18deg',
-                      disableZoom: false,
-                      ar: false,
-                      shadowIntensity: 1,
-                      exposure: 1.15,
-                      cameraOrbit: '25deg 70deg 3.2m',
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            const Color(0xFF080811).withValues(alpha: .88),
+                            Colors.transparent,
+                            Colors.transparent,
+                            const Color(0xFF080811).withValues(alpha: .96),
+                          ],
+                          stops: const [0, .24, .53, 1],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Modeli parmağınla döndür, iki parmakla yakınlaştır. Bu ilk 3D prototipte parçalar ayrı 3D nesneler; görev içi parça seçme ve sürükleme etkileşimini sonraki aşamada bağlayacağız.',
-                  style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.35),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                        child: Row(
+                          children: [
+                            _hudButton(
+                              Icons.arrow_back_rounded,
+                              () async {
+                                await RoomSessionStore.clear();
+                                if (context.mounted) {
+                                  Navigator.of(context).popUntil((r) => r.isFirst);
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ODA • ATÖLYE',
+                                    style: TextStyle(
+                                      color: Color(0xFFD5C7FF),
+                                      fontSize: 10,
+                                      letterSpacing: 2.2,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Nargile Ustalık Yarışı',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _hudButton(
+                              Icons.leaderboard_rounded,
+                              () => showModalBottomSheet<void>(
+                                context: context,
+                                backgroundColor: const Color(0xFF171426),
+                                showDragHandle: true,
+                                builder: (ctx) => SafeArea(
+                                  child: ListView(
+                                    shrinkWrap: true,
+                                    padding: const EdgeInsets.all(18),
+                                    children: [
+                                      const Text(
+                                        'CANLI SIRALAMA',
+                                        style: TextStyle(
+                                          color: Color(0xFFD5C7FF),
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 1.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ...sorted.asMap().entries.map((e) {
+                                        final p = e.value;
+                                        return ListTile(
+                                          leading: CircleAvatar(
+                                            backgroundColor: e.key == 0
+                                                ? const Color(0xFF8063D8)
+                                                : const Color(0xFF302A43),
+                                            child: Text('${e.key + 1}'),
+                                          ),
+                                          title: Text(
+                                            p['display_name'] as String? ?? 'Oyuncu',
+                                            style: const TextStyle(color: Colors.white),
+                                          ),
+                                          subtitle: Text(
+                                            p['completed'] == true
+                                                ? 'Parkur tamamlandı'
+                                                : '${p['step_index'] ?? 0}/${challenges.length} istasyon',
+                                            style: const TextStyle(color: Colors.white54),
+                                          ),
+                                          trailing: Text(
+                                            '${p['score'] ?? 0} P',
+                                            style: const TextStyle(
+                                              color: Color(0xFFFFD477),
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: LinearProgressIndicator(
+                                  minHeight: 6,
+                                  value: index / challenges.length,
+                                  backgroundColor: Colors.white24,
+                                  valueColor: const AlwaysStoppedAnimation(
+                                    Color(0xFF9B83FF),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              '${mine['score'] ?? 0} PUAN',
+                              style: const TextStyle(
+                                color: Color(0xFFFFD477),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        padding: const EdgeInsets.fromLTRB(17, 16, 17, 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xF0181525),
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(
+                            color: const Color(0xFF8F77E6).withValues(alpha: .65),
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black54,
+                              blurRadius: 28,
+                              offset: Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 350),
+                          switchInCurve: Curves.easeOutBack,
+                          child: done
+                              ? Column(
+                                  key: const ValueKey('finish'),
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.emoji_events_rounded,
+                                      color: Color(0xFFFFD477),
+                                      size: 42,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'USTALIK PARKURU TAMAMLANDI',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Toplam puanın: ${mine['score'] ?? 0}',
+                                      style: const TextStyle(color: Color(0xFFFFD477)),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  key: ValueKey(index),
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF8063D8).withValues(alpha: .22),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Icon(
+                                            challenge.icon,
+                                            color: const Color(0xFFD5C7FF),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'İSTASYON ${index + 1} / ${challenges.length}',
+                                                style: const TextStyle(
+                                                  color: Color(0xFFBDA9FF),
+                                                  fontSize: 10,
+                                                  letterSpacing: 1.5,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                              Text(
+                                                challenge.title,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 19,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (_busy)
+                                          const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 7),
+                                    Text(
+                                      challenge.brief,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      challenge.question,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxHeight: 210),
+                                      child: SingleChildScrollView(
+                                        child: _miniGame(index),
+                                      ),
+                                    ),
+                                    if (_answered)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          'Görev tamamlandı! ${challenge.explanation}',
+                                          style: const TextStyle(
+                                            color: Color(0xFF9BE3B4),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            Icon(Icons.touch_app_rounded, color: Colors.white54, size: 15),
+                            SizedBox(width: 6),
+                            Text(
+                              'Modeli döndürmek ve yakınlaştırmak için dokun',
+                              style: TextStyle(color: Colors.white54, fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height:16),
-          if(!done) Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:const Color(0xFF211D38),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFF8066D9))),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Row(children:[Icon(challenge.icon,size:32,color:const Color(0xFFBDA9FF)),const SizedBox(width:10),Expanded(child:Text(challenge.title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)))]),
-              const SizedBox(height:8),
-              Text(challenge.brief,style:const TextStyle(color:Colors.white60)),
-              const SizedBox(height:18),
-              Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.black26,borderRadius:BorderRadius.circular(16)),child:Column(children:[
-                const Text('GÖREV',style:TextStyle(fontSize:11,letterSpacing:2,color:Color(0xFFBDA9FF),fontWeight:FontWeight.bold)),
-                const SizedBox(height:8),
-                Text(challenge.question,textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
-              ])),
-              const SizedBox(height:16),
-              _miniGame(index),
-              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:Text('Görev tamamlandı! ${challenge.explanation}',style:const TextStyle(color:Colors.white70,height:1.4))),
-              if(_answered) Padding(padding:const EdgeInsets.only(top:12),child:FilledButton(onPressed:()=>setState(()=>_answered=false),child:const Text('Sonraki istasyon'))),
-            ]))
-          else Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:const Color(0xFF174536),borderRadius:BorderRadius.circular(18)),child:Column(children:[const Icon(Icons.emoji_events_rounded,size:54,color:Color(0xFFFFD477)),const SizedBox(height:8),const Text('Parkuru tamamladın!',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),Text('Toplam puanın: ${mine['score']??0}',style:const TextStyle(fontSize:18))])),
-          const SizedBox(height:20),
-          const Text('CANLI YARIŞ SIRALAMASI',style:TextStyle(fontWeight:FontWeight.bold,color:Color(0xFFBDA9FF),letterSpacing:1)),
-          const SizedBox(height:8),
-          ...sorted.asMap().entries.map((e){final p=e.value;final finished=p['completed']==true;return Card(color:const Color(0xFF292440),child:ListTile(leading:CircleAvatar(backgroundColor:e.key==0?const Color(0xFF7054A5):null,child:Text('${e.key+1}')),title:Text(p['display_name'] as String? ?? 'Oyuncu'),subtitle:Text(finished?'Parkur tamamlandı':'${p['step_index']??0}/6 görev'),trailing:Text('${p['score']??0} puan',style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xFFFFD477)))));}),
-          const SizedBox(height:10),
-          const Text('Ekipman tanıma ve güvenli temizlik simülasyonu. Tütün hazırlama veya yakma tarifi içermez.',style:TextStyle(fontSize:11,color:Colors.white38),textAlign:TextAlign.center),
-          TextButton(onPressed:()async{await RoomSessionStore.clear();if(context.mounted)Navigator.of(context).popUntil((r)=>r.isFirst);},child:const Text('Ana sayfaya dön')),
-        ],
-      ),
     );
   }
+
+  Widget _hudButton(IconData icon, VoidCallback onTap) => Material(
+        color: const Color(0xB8201B32),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+        ),
+      );
+}
 }
