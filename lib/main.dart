@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -385,8 +386,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_demo) _loadRoom();
-    else _loading = false;
+    if (!_demo) {\n      _loadRoom();\n    } else {\n      _loading = false;\n    }
   }
 
   Future<void> _loadRoom() async {
