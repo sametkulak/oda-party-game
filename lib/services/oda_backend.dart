@@ -313,9 +313,21 @@ class OdaBackend {
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
+          table: 'room_players',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
           table: 'rooms',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
+            schema: 'public',
             column: 'id',
             value: roomId,
           ),
