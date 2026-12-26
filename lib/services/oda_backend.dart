@@ -327,7 +327,6 @@ class OdaBackend {
           table: 'rooms',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
-            schema: 'public',
             column: 'id',
             value: roomId,
           ),
