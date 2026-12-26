@@ -10,6 +10,7 @@ import 'services/oda_backend.dart';
 import 'services/room_presence.dart';
 import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
+import 'screens/nargile_race_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -60,6 +61,7 @@ const games = <String, String>{
   'Hızlı Quiz': 'quick_quiz',
   'Gizli Kimlik': 'undercover',
   'Anlat Bakalım': 'charades',
+  'Nargile Atölyesi': 'nargile_race',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -162,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Hızlı Quiz', child: Text('🧠  Hızlı Quiz')),
                   DropdownMenuItem(value: 'Gizli Kimlik', child: Text('🕵️  Gizli Kimlik')),
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
+                  DropdownMenuItem(value: 'Nargile Atölyesi', child: Text('🫧  Nargile Atölyesi')),
                 ],
                 onChanged: (value) => setSheetState(() => _selectedGame = value ?? 'Hızlı Quiz'),
               ),
@@ -600,6 +603,11 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         (isPlaying || _room?.status == 'finished') &&
         _room?.gameKey == 'charades') {
       return CharadesScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'nargile_race') {
+      return NargileRaceScreen(roomId: widget.roomId!);
     }
 
     return Scaffold(
