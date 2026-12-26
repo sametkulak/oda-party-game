@@ -279,15 +279,13 @@ begin
 
   if v_votes < v_active then raise exception 'votes_incomplete'; end if;
 
-  select max(vote_count), count(*) filter (where vote_count = max_count)
-  into v_top_count, v_top_targets
+  select max(vote_count) into v_top_count
   from (
     select count(*) as vote_count
     from public.undercover_votes
     where room_id = p_room_id and round_number = v_round
     group by target_id
-  ) tally
-  cross join lateral (select max(vote_count) as max_count) maximum;
+  ) tally;
 
   -- Determine whether the highest vote total is tied.
   select count(*) into v_top_targets
