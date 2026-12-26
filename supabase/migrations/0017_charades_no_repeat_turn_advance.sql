@@ -1,5 +1,5 @@
 -- Keep no-repeat card selection consistent for manual, expired and disconnected-player turn changes.
-create or replace function public.advance_charades_turn_internal(p_room_id uuid)
+create or replace function public.advance_charades_turn_internal(p_room_id uuid, p_require_due boolean default false)
 returns boolean
 language plpgsql
 security definer
@@ -26,6 +26,18 @@ begin
   for update;
 
   if not found or s.state->>'phase' = 'finished' then
+    return false;
+  end if;
+
+  if p_require_due
+     and (s.state->>'turn_ends_at')::timestamptz > now()
+     and exists (
+       select 1 from public.room_players rp
+       where rp.room_id = p_room_id
+         and rp.user_id = (s.state->>'current_player_id')::uuid
+         and rp.is_connected
+         and rp.last_seen_at >= now() - interval '60 seconds'
+     ) then
     return false;
   end if;
 
@@ -192,7 +204,7 @@ begin
     order by (gs.state->>'turn_ends_at')::timestamptz
     limit 100
   loop
-    if public.advance_charades_turn_internal(session_row.room_id) then
+    if public.advance_charades_turn_internal(session_row.room_id, true) then
       processed := processed + 1;
     end if;
   end loop;
@@ -200,7 +212,7 @@ begin
 end;
 $$;
 
-revoke all on function public.advance_charades_turn_internal(uuid) from public, anon, authenticated;
+revoke all on function public.advance_charades_turn_internal(uuid, boolean) from public, anon, authenticated;
 revoke all on function public.finish_charades_turn(uuid) from public, anon;
 grant execute on function public.finish_charades_turn(uuid) to authenticated;
 revoke all on function public.advance_expired_charades_turns() from public, anon, authenticated;
