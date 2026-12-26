@@ -39,6 +39,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
       onHostChanged: (value) {
         if (mounted) setState(() => _isHost = value);
       },
+      onResumed: _load,
     );
     _load();
     _channel = OdaBackend.watchCharades(widget.roomId, _load);
