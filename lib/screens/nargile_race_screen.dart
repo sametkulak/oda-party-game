@@ -201,7 +201,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: SizedBox(
                     height: 300,
-                    child: ModelViewer(
+                    child: const ModelViewer(
                       src: 'assets/models/hookah.gltf',
                       alt: 'Cam hazne, metal gövde, tepsi ve seramik lüleden oluşan 3D nargile ekipmanı',
                       backgroundColor: const Color(0xFF171326),
