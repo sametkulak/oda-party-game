@@ -651,6 +651,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
           setState(() => _isHost = isHost);
         }
       },
+      onResumed: _load,
     );
     _load();
     _channel = OdaBackend.watchUndercover(widget.roomId, _load);
@@ -896,6 +897,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
       onHostChanged: (value) {
         if (mounted) setState(() => _isHost = value);
       },
+      onResumed: _load,
     );
     _load();
     _channel = OdaBackend.watchQuiz(widget.roomId, _load);
