@@ -27,6 +27,8 @@ class OdaRoom {
 class OdaBackend {
   OdaBackend._();
 
+  static bool initialized = false;
+
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
@@ -35,7 +37,8 @@ class OdaBackend {
 
   static Future<void> initialize() async {
     if (!isConfigured) return;
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);\n    initialized = true;
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+    initialized = true;
   }
 
   static SupabaseClient get client => Supabase.instance.client;
