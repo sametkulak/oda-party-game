@@ -200,3 +200,12 @@ grant execute on function public.start_charades_game(uuid) to authenticated;
 grant execute on function public.get_my_charades_state(uuid) to authenticated;
 grant execute on function public.charades_card_action(uuid,text) to authenticated;
 grant execute on function public.finish_charades_turn(uuid) to authenticated;
+
+
+-- Publish score changes so every device refreshes the shared scoreboard.
+do $$
+begin
+  alter publication supabase_realtime add table public.charades_scores;
+exception
+  when duplicate_object then null;
+end $$;
