@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 
 class Nargile3DScene extends StatelessWidget {
-  const Nargile3DScene({super.key, this.onStepCompleted});
+  const Nargile3DScene({super.key, this.onStepCompleted, this.initialStep = 0, this.initialScore = 0});
+  final int initialStep;
+  final int initialScore;
   final ValueChanged<int>? onStepCompleted;
 
   @override
