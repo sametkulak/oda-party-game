@@ -19,6 +19,9 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Supabase anonim oturum açma istemcisi
 - [x] Gerçek oda oluşturma ve oda koduyla katılma RPC çağrıları
 - [x] Oyuncu listesini canlı güncelleyen Realtime lobi bağlantısı
+- [x] 15 saniyelik oyuncu heartbeat'i ve 60 saniye sonra çevrimdışı durumunu algılama
+- [x] Oda sahibinin bağlantısı kesilirse aktif oyuncular arasından otomatik host devri
+- [x] Odadan çıkışta üyelik/bağlantı durumunu güvenli güncelleme
 - [x] Oda sahibine özel oyunu başlatma işlemi
 - [x] Oda daveti için QR kod gösterimi
 - [x] Kamerayla QR tarayıp oda kodunu otomatik doldurma
@@ -42,6 +45,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0003_quick_quiz.sql`
    - `supabase/migrations/0004_undercover_game.sql`
    - `supabase/migrations/0005_charades_game.sql`
+  - `supabase/migrations/0006_room_presence_and_host_handoff.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
@@ -64,4 +68,4 @@ flutter test
 
 ## Güvenlik
 
-Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Anlat Bakalım kartları yalnızca sırası gelen oyuncuya RPC üzerinden verilir; takım puanları sunucuda tutulur ve iki tur tamamlandığında oyun sunucu tarafında bitirilir. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Oyuncu varlığı 15 saniyede bir heartbeat ile güncellenir; 60 saniyeden uzun süre heartbeat göndermeyen oyuncu çevrimdışı işaretlenir. Oda sahibi çevrimdışı kalırsa ilk katılan aktif oyuncuya host yetkisi devredilir. Oyun ekranında ayrılan oyuncunun üyelik kaydı korunur, böylece mevcut oyun oturumu ve geçmiş veriler bozulmaz. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Anlat Bakalım kartları yalnızca sırası gelen oyuncuya RPC üzerinden verilir; takım puanları sunucuda tutulur ve iki tur tamamlandığında oyun sunucu tarafında bitirilir. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
