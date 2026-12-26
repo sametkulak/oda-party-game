@@ -683,6 +683,11 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
     final number = q['question_number'] as int? ?? 1;
     final total = q['total_questions'] as int? ?? 10;
     final correct = _result?['correct_index'] as int?;
+    final feedback = _result == null
+        ? ''
+        : _result!['correct'] == true
+            ? "Doğru cevap! +${_result!['points_awarded']} puan. ${_result!['explanation'] ?? ''}"
+            : "Yanlış cevap. ${_result!['explanation'] ?? ''}";
 
     return Scaffold(
       appBar: AppBar(title: const Text('🧠 Hızlı Quiz')),
@@ -735,11 +740,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
         if (_result != null) Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(15)),
-          child: Text(
-            (_result!['correct'] == true ? 'Doğru cevap! +' + (_result!['points_awarded'] ?? 0).toString() + ' puan. ' : 'Yanlış cevap. ') +
-            (_result!['explanation'] as String? ?? ''),
-            style: const TextStyle(height: 1.4),
-          ),
+          child: Text(feedback, style: const TextStyle(height: 1.4)),
         ),
         if (_remaining == 0 && _result == null) const Text('Süre doldu. Sonraki soru için oda sahibi bekleniyor.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 24),
