@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 
 class Nargile3DScene extends StatelessWidget {
-  const Nargile3DScene({super.key});
+  const Nargile3DScene({super.key, this.onStepCompleted});
+  final ValueChanged<int>? onStepCompleted;
 
   @override
   Widget build(BuildContext context) => const ColoredBox(
