@@ -373,7 +373,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
               );
             }),
             const SizedBox(height: 10),
-            const Text('Kurallar: Her oyuncu 2 kez, 60 saniye anlatır. Doğru cevap +1, yanlış kelime -1 puan (takım puanı 0'ın altına düşmez); pas puanı değiştirmez.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5)),
+            const Text('Kurallar: Her oyuncu 2 kez, 60 saniye anlatır. Doğru cevap +1, yanlış kelime -1 puan (takım puanı 0\'ın altına düşmez); pas puanı değiştirmez.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5)),
           ],
         ),
       ),
