@@ -14,6 +14,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 6. `migrations/0006_room_presence_and_host_handoff.sql`
 7. `migrations/0007_undercover_disconnect_handling.sql`
 8. `migrations/0008_charades_disconnect_handling.sql`
+9. `migrations/0009_charades_client_recovery.sql`
 
 ## Dashboard ayarları
 
@@ -32,7 +33,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
-- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır.
+- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu hostun cihazını beklemeden herhangi bir aktif oda istemcisi güvenli biçimde ilerletebilir; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
 
 ## Mevcut durum
 
