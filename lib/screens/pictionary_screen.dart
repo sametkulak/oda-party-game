@@ -200,6 +200,9 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       }
       await _load();
     } catch (error) {
+      if (_channel != null && turnNumber != null && userId != null) {
+        await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
+      }
       if (!mounted) return;
       setState(() => _draft = draft);
       ScaffoldMessenger.of(context).showSnackBar(
