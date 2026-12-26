@@ -1,15 +1,35 @@
 // ignore_for_file: deprecated_member_use, avoid_web_libraries_in_flutter
+import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:ui_web' as ui;
 import 'package:flutter/material.dart';
 
-class Nargile3DScene extends StatelessWidget {
-  const Nargile3DScene({super.key});
+class Nargile3DScene extends StatefulWidget {
+  const Nargile3DScene({super.key, this.onStepCompleted});
+  final ValueChanged<int>? onStepCompleted;
+
+  @override
+  State<Nargile3DScene> createState() => _Nargile3DSceneState();
+}
+
+class _Nargile3DSceneState extends State<Nargile3DScene> {
 
   static bool _registered = false;
+  static bool _listenerRegistered = false;
 
   @override
   Widget build(BuildContext context) {
+    if (!_listenerRegistered) {
+      html.window.onMessage.listen((event) {
+        try {
+          final data = event.data is String ? jsonDecode(event.data as String) : event.data;
+          if (data is Map && data['channel'] == 'NargileGame' && data['stepIndex'] is int) {
+            widget.onStepCompleted?.call(data['stepIndex'] as int);
+          }
+        } catch (_) {}
+      });
+      _listenerRegistered = true;
+    }
     if (!_registered) {
       // ignore: undefined_prefixed_name
       ui.platformViewRegistry.registerViewFactory(
