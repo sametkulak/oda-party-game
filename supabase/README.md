@@ -18,6 +18,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 10. `migrations/0010_charades_server_timer.sql`
 11. `migrations/0011_quiz_server_timer.sql`
 12. `migrations/0012_undercover_host_independent_resolution.sql`
+13. `migrations/0013_rejoin_existing_room.sql`
 
 ## Dashboard ayarları
 
@@ -35,6 +36,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - Oda oluşturma, katılma, oy başlatma ve oyun puanlama işlemleri sunucu tarafı RPC fonksiyonlarıyla doğrulanır.
 - Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
+- Uygulama arka plandan döndüğünde istemci heartbeat gönderip oyun durumunu yeniden sorgular. Aynı anonim Auth oturumu korunuyorsa `join_room` mevcut oyuncunun bağlantısını tekrar etkinleştirir ve devam eden/bitmiş oyuna geri dönmesini sağlar. Yeni oyuncular başlamış oyuna katılamaz.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
 - Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Tüm aktif oyuncular oy verdiğinde herhangi bir oda üyesi sonucu güvenli biçimde sonuçlandırabilir; hostun çevrimiçi olması gerekmez. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
 
