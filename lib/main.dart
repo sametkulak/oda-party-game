@@ -395,23 +395,56 @@ class LobbyScreen extends StatefulWidget {
   State<LobbyScreen> createState() => _LobbyScreenState();
 }
 
-class _LobbyScreenState extends State<LobbyScreen> {
+class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   OdaRoom? _room;
   RealtimeChannel? _channel;
   bool _loading = true;
   bool _starting = false;
   String? _error;
+  Timer? _presenceTimer;
+  bool _presenceBusy = false;
 
   bool get _demo => widget.roomId == null;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!_demo) {
       _loadRoom();
+      _sendHeartbeat();
+      _presenceTimer = Timer.periodic(const Duration(seconds: 15), (_) => _sendHeartbeat());
     } else {
       _loading = false;
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_demo) _sendHeartbeat();
+  }
+
+  Future<void> _sendHeartbeat() async {
+    if (_demo || _presenceBusy) return;
+    _presenceBusy = true;
+    try {
+      await OdaBackend.heartbeatRoom(widget.roomId!);
+    } catch (_) {
+      // A later heartbeat or app-resume event retries after temporary network loss.
+    } finally {
+      _presenceBusy = false;
+    }
+  }
+
+  Future<void> _leaveRoom() async {
+    if (!_demo) {
+      try {
+        await OdaBackend.leaveRoom(widget.roomId!);
+      } catch (_) {
+        // If offline, the server-side heartbeat timeout will mark this player disconnected.
+      }
+    }
+    if (mounted) Navigator.pop(context);
   }
 
   Future<void> _loadRoom() async {
@@ -435,6 +468,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _presenceTimer?.cancel();
     final channel = _channel;
     if (channel != null) {
       OdaBackend.leaveChannel(channel);
@@ -490,7 +525,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Oyun odası'),
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _leaveRoom),
         actions: [
           if (!_demo) IconButton(onPressed: _loadRoom, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
         ],
@@ -541,6 +576,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               ...players.map((player) => _PlayerRow(
                                 name: player['display_name'] as String? ?? 'Oyuncu',
                                 host: player['is_host'] as bool? ?? false,
+                                connected: player['is_connected'] as bool? ?? true,
                               )),
                             if (_demo) ...[
                               const SizedBox(height: 10),
@@ -1075,9 +1111,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 }
 
 class _PlayerRow extends StatelessWidget {
-  const _PlayerRow({required this.name, required this.host});
+  const _PlayerRow({required this.name, required this.host, this.connected = true});
   final String name;
   final bool host;
+  final bool connected;
 
   @override
   Widget build(BuildContext context) {
@@ -1091,7 +1128,9 @@ class _PlayerRow extends StatelessWidget {
             child: Icon(Icons.person, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(name)),
+          Expanded(child: Text(name, style: TextStyle(color: connected ? Colors.white : Colors.white54))),
+          Icon(connected ? Icons.circle : Icons.circle_outlined, size: 9, color: connected ? const Color(0xFF67D6A3) : Colors.orangeAccent),
+          const SizedBox(width: 7),
           if (host)
             const Text(
               'Oda sahibi',
