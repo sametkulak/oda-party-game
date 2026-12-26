@@ -239,7 +239,9 @@ class _CharadesScreenState extends State<CharadesScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(18)),
                 child: Text(
-                  '$currentName kelimeyi anlatıyor. Kart yalnızca sırası gelen oyuncuda görünür.',
+                  gameFinished
+                      ? 'Oyun tamamlandı. Son skorlar yukarıda.'
+                      : '$currentName kelimeyi anlatıyor. Kart yalnızca sırası gelen oyuncuda görünür.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, height: 1.5),
                 ),
