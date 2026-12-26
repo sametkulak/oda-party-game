@@ -1,0 +1,149 @@
+import 'dart:math';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class OdaRoom {
+  const OdaRoom({
+    required this.id,
+    required this.code,
+    required this.gameKey,
+    required this.maxPlayers,
+    required this.status,
+    required this.hostId,
+    required this.players,
+  });
+
+  final String id;
+  final String code;
+  final String gameKey;
+  final int maxPlayers;
+  final String status;
+  final String hostId;
+  final List<Map<String, dynamic>> players;
+
+  bool get isHost => Supabase.instance.client.auth.currentUser?.id == hostId;
+}
+
+class OdaBackend {
+  OdaBackend._();
+
+  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  static bool get isConfigured =>
+      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+
+  static Future<void> initialize() async {
+    if (!isConfigured) return;
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  }
+
+  static SupabaseClient get client => Supabase.instance.client;
+
+  static Future<void> ensureSignedIn() async {
+    if (client.auth.currentSession == null) {
+      await client.auth.signInAnonymously();
+    }
+  }
+
+  static String _newCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    return List.generate(6, (_) => chars[random.nextInt(chars.length)]).join();
+  }
+
+  static Future<String> createRoom({
+    required String playerName,
+    required String gameKey,
+    required int maxPlayers,
+  }) async {
+    await ensureSignedIn();
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        final id = await client.rpc('create_room', params: {
+          'p_code': _newCode(),
+          'p_game_key': gameKey,
+          'p_max_players': maxPlayers,
+          'p_display_name': playerName.trim(),
+        });
+        return id as String;
+      } on PostgrestException catch (error) {
+        if (error.code != '23505' || attempt == 3) rethrow;
+      }
+    }
+    throw Exception('Oda oluşturulamadı. Tekrar dene.');
+  }
+
+  static Future<String> joinRoom({
+    required String playerName,
+    required String code,
+  }) async {
+    await ensureSignedIn();
+    final id = await client.rpc('join_room', params: {
+      'p_code': code.trim().toUpperCase(),
+      'p_display_name': playerName.trim(),
+    });
+    return id as String;
+  }
+
+  static Future<OdaRoom> fetchRoom(String roomId) async {
+    final room = await client
+        .from('rooms')
+        .select('id, code, game_key, max_players, status, host_id')
+        .eq('id', roomId)
+        .single();
+    final players = await client
+        .from('room_players')
+        .select('id, user_id, display_name, is_host, is_ready, joined_at')
+        .eq('room_id', roomId)
+        .order('joined_at');
+    return OdaRoom(
+      id: room['id'] as String,
+      code: room['code'] as String,
+      gameKey: room['game_key'] as String,
+      maxPlayers: room['max_players'] as int,
+      status: room['status'] as String,
+      hostId: room['host_id'] as String,
+      players: List<Map<String, dynamic>>.from(players),
+    );
+  }
+
+  static RealtimeChannel watchRoom(
+    String roomId,
+    void Function() onChanged,
+  ) {
+    return client
+        .channel('oda-room-$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'room_players',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
+  static Future<void> startRoom(String roomId) async {
+    await client.rpc('start_room', params: {'p_room_id': roomId});
+  }
+
+  static Future<void> leaveChannel(RealtimeChannel channel) async {
+    await client.removeChannel(channel);
+  }
+}
