@@ -21,6 +21,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
   Map<String, dynamic>? _state;
   RealtimeChannel? _channel;
   Timer? _ticker;
+  Timer? _syncTimer;
+  bool _fetchingState = false;
   int _remaining = 60;
   bool _loading = true;
   bool _busy = false;
@@ -44,6 +46,10 @@ class _CharadesScreenState extends State<CharadesScreen> {
     );
     _load();
     _channel = OdaBackend.watchCharades(widget.roomId, _load);
+    // Realtime is the fast path; polling is a fallback for missed mobile/web events.
+    _syncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_busy) unawaited(_load());
+    });
     _ticker = Timer.periodic(const Duration(milliseconds: 400), (_) => _tick());
   }
 
@@ -51,11 +57,14 @@ class _CharadesScreenState extends State<CharadesScreen> {
   void dispose() {
     _presence.dispose();
     _ticker?.cancel();
+    _syncTimer?.cancel();
     if (_channel != null) OdaBackend.leaveChannel(_channel!);
     super.dispose();
   }
 
   Future<void> _load() async {
+    if (_fetchingState) return;
+    _fetchingState = true;
     try {
       final value = await OdaBackend.fetchCharadesState(widget.roomId);
       if (!mounted) return;
@@ -76,6 +85,8 @@ class _CharadesScreenState extends State<CharadesScreen> {
         _loading = false;
         _error = 'Oyun bilgileri alınamadı. Bağlantıyı kontrol edip yeniden dene.';
       });
+    } finally {
+      _fetchingState = false;
     }
   }
 
