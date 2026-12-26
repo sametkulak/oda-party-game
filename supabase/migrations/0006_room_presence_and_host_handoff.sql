@@ -104,6 +104,7 @@ begin
     from public.room_players
     where room_id = p_room_id
       and is_connected = true
+      and last_seen_at >= now() - interval '60 seconds'
       and user_id <> v_user_id
     order by joined_at, user_id
     limit 1;
