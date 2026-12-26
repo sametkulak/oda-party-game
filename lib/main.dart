@@ -95,6 +95,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (saved == null) return;
       await OdaBackend.ensureSignedIn();
       final room = await OdaBackend.fetchRoom(saved.roomId);
+
+      // A finished room is a completed session, not a room to resume after refresh.
+      // Clear the saved pointer so the home screen does not reopen the result screen.
+      if (room.status == 'finished') {
+        await RoomSessionStore.clear();
+        return;
+      }
+
       await OdaBackend.heartbeatRoom(room.id);
       if (!mounted) return;
       _playerName = saved.playerName;
