@@ -36,6 +36,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
   bool _autoFinishTriggered = false;
   int? _lastTurnNumber;
   List<Offset> _draft = const [];
+  Map<String, dynamic>? _remoteDraft;
+  DateTime _lastPreviewAt = DateTime.fromMillisecondsSinceEpoch(0);
   String? _error;
 
   static const _palette = <String>[
@@ -56,7 +58,12 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       onResumed: _load,
     );
     _load();
-    _channel = OdaBackend.watchPictionary(widget.roomId, _load);
+    _channel = OdaBackend.watchPictionary(
+      widget.roomId,
+      _load,
+      onStrokePreview: _onStrokePreview,
+      onStrokeEnd: _onStrokeEnd,
+    );
     _syncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       if (!_busy) unawaited(_load());
     });
@@ -129,6 +136,43 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     }
   }
 
+  void _onStrokePreview(Map<String, dynamic> payload) {
+    if (!mounted || payload['user_id'] == _state?['my_user_id']) return;
+    if (payload['turn_number'] != _state?['turn_number']) return;
+    final points = payload['points'];
+    if (points is! List || points.isEmpty) return;
+    setState(() => _remoteDraft = payload);
+  }
+
+  void _onStrokeEnd(Map<String, dynamic> payload) {
+    if (!mounted || payload['user_id'] == _state?['my_user_id']) return;
+    if (payload['turn_number'] != _state?['turn_number']) return;
+    setState(() => _remoteDraft = null);
+  }
+
+  void _broadcastDraftPreview() {
+    final channel = _channel;
+    final size = _canvasSize;
+    final state = _state;
+    if (channel == null || size == null || state == null ||
+        size.width <= 0 || size.height <= 0 || _draft.isEmpty) return;
+    final now = DateTime.now();
+    if (now.difference(_lastPreviewAt).inMilliseconds < 45) return;
+    _lastPreviewAt = now;
+    final points = _draft.map((point) => <String, double>{
+      'x': (point.dx / size.width).clamp(0.0, 1.0).toDouble(),
+      'y': (point.dy / size.height).clamp(0.0, 1.0).toDouble(),
+    }).toList();
+    unawaited(OdaBackend.broadcastPictionaryPreview(
+      channel: channel,
+      turnNumber: state['turn_number'] as int,
+      userId: state['my_user_id'] as String,
+      points: points,
+      color: _eraser ? '#FFFFFF' : _selectedColor,
+      width: _strokeWidth,
+    ));
+  }
+
   Future<void> _saveDraft() async {
     if (_draft.isEmpty) return;
     final size = _canvasSize;
@@ -140,6 +184,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final color = _eraser ? '#FFFFFF' : _selectedColor;
     final eraser = _eraser;
     final draft = _draft;
+    final turnNumber = _state?['turn_number'] as int?;
+    final userId = _state?['my_user_id'] as String?;
     setState(() => _draft = const []);
     try {
       await OdaBackend.savePictionaryStroke(
@@ -149,6 +195,9 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
         width: _strokeWidth,
         isEraser: eraser,
       );
+      if (_channel != null && turnNumber != null && userId != null) {
+        await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
+      }
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -303,14 +352,17 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
                     child: GestureDetector(
                       onPanStart: isDrawer && !finished ? (details) {
                         setState(() => _draft = [details.localPosition]);
+                        _broadcastDraftPreview();
                       } : null,
                       onPanUpdate: isDrawer && !finished ? (details) {
                         setState(() => _draft = [..._draft, details.localPosition]);
+                        _broadcastDraftPreview();
                       } : null,
                       onPanEnd: isDrawer && !finished ? (_) => _saveDraft() : null,
                       child: CustomPaint(
                         painter: _PictionaryPainter(
                           strokes: strokes,
+                          remoteDraft: _remoteDraft,
                           draft: _draft,
                           draftColor: _eraser ? Colors.white : _color(_selectedColor),
                           draftWidth: _strokeWidth,
@@ -426,6 +478,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
 class _PictionaryPainter extends CustomPainter {
   _PictionaryPainter({
     required this.strokes,
+    required this.remoteDraft,
     required this.draft,
     required this.draftColor,
     required this.draftWidth,
@@ -433,6 +486,7 @@ class _PictionaryPainter extends CustomPainter {
   });
 
   final List<Map<String, dynamic>> strokes;
+  final Map<String, dynamic>? remoteDraft;
   final List<Offset> draft;
   final Color draftColor;
   final double draftWidth;
@@ -449,6 +503,20 @@ class _PictionaryPainter extends CustomPainter {
       _draw(canvas, points,
         colorParser(stroke['color'] as String? ?? '#171329'),
         (stroke['stroke_width'] as num? ?? 5).toDouble());
+    }
+    final remote = remoteDraft;
+    if (remote != null) {
+      final raw = List<Map<String, dynamic>>.from(remote['points'] as List);
+      final remotePoints = raw.map((point) => Offset(
+        (point['x'] as num).toDouble() * size.width,
+        (point['y'] as num).toDouble() * size.height,
+      )).toList();
+      _draw(
+        canvas,
+        remotePoints,
+        colorParser(remote['color'] as String? ?? '#171329'),
+        (remote['width'] as num? ?? 5).toDouble(),
+      );
     }
     _draw(canvas, draft, draftColor, draftWidth);
   }
@@ -475,6 +543,7 @@ class _PictionaryPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PictionaryPainter oldDelegate) =>
       oldDelegate.strokes != strokes ||
+      oldDelegate.remoteDraft != remoteDraft ||
       oldDelegate.draft != draft ||
       oldDelegate.draftColor != draftColor ||
       oldDelegate.draftWidth != draftWidth;
