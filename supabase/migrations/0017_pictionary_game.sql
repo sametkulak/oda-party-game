@@ -297,7 +297,7 @@ begin
   join public.drawing_word_bank w on w.id=p.word_id
   where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
 
-  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiisssgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
   v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iii ssgguuoo cc'),'[^a-z0-9]','','g');
   v_guess_norm:=replace(v_guess_norm,' ','');
   v_word_norm:=replace(v_word_norm,' ','');
@@ -456,3 +456,27 @@ begin
   alter publication supabase_realtime add table public.drawing_strokes;
 exception when duplicate_object then null;
 end $$;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
