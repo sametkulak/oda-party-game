@@ -107,22 +107,24 @@ tableRing.rotation.x=Math.PI/2;tableRing.position.y=.145;scene.add(tableRing);
 const mat=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.018,64),new THREE.MeshStandardMaterial({color:0x211b2c,roughness:.9}));
 mat.position.y=.16;scene.add(mat);
 const parts=[
- {id:'body',label:'Gövde',obj:shaft,home:[0,1.12,0],start:[-1.35,1.35,0]},
- {id:'tray',label:'Tepsi',obj:tray,home:[0,2.27,0],start:[1.25,1.35,0]},
+ {id:'base',label:'Cam hazne',obj:vase,home:[0,.12,0],start:[-1.35,.55,0]},
+ {id:'body',label:'Metal gövde',obj:shaft,home:[0,1.12,0],start:[-1.35,1.35,0]},
+ {id:'tray',label:'Metal tepsi',obj:tray,home:[0,2.27,0],start:[1.25,1.35,0]},
  {id:'bowl',label:'Seramik başlık',obj:bowl,home:[0,2.38,0],start:[-1.25,2.55,0]},
  {id:'hose',label:'Hortum',obj:hose,home:[0,0,0],start:[1.1,.15,0]}
 ];
 parts.forEach(p=>p.obj.position.set(...p.start));
 let active=null,dragging=false,completed=0;
 const tasks=[
- {title:'Gövdeyi seç',hint:'Nargilenin merkezindeki metal boruyu bul ve seç.',id:'body'},
- {title:'Tepsiyi yerleştir',hint:'Yuvarlak metal tepsiyi gövdenin üst bağlantısına taşı.',id:'tray'},
- {title:'Seramik başlığı yerleştir',hint:'Seramik başlığı tepsinin üstündeki yuvaya oturt.',id:'bowl'},
- {title:'Hortum bağlantısını kontrol et',hint:'Mor hortumu seç ve bağlantı noktasına sürükle.',id:'hose'}
+ {title:'Cam hazneyi yerleştir',hint:'Şeffaf cam hazneyi gövdenin alt yuvasına sürükle.',id:'base'},
+ {title:'Metal gövdeyi oturt',hint:'Metal gövdeyi cam haznenin merkezindeki yuvaya taşı.',id:'body'},
+ {title:'Metal tepsiyi yerleştir',hint:'Tepsiyi gövdenin üst bağlantı noktasına oturt.',id:'tray'},
+ {title:'Seramik başlığı yerleştir',hint:'Seramik başlığı üst yuvaya dikkatlice taşı.',id:'bowl'},
+ {title:'Hortumu bağla',hint:'Hortum ucunu yan bağlantı noktasına getir.',id:'hose'}
 ];
 let step=0,score=0;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
 function drawParts(){partsEl.innerHTML='';parts.forEach(p=>{const b=document.createElement('button');b.className='part'+(active===p.id?' active':'');b.textContent=p.label;b.onclick=()=>{active=p.id;statusEl.textContent='Seçildi: '+p.label+' • Model üzerinde sürükle';drawParts()};partsEl.appendChild(b)})}
-function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 4 / 4';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='MONTAJ '+step+' / 4';active=t.id;drawParts()}
+function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 5 / 5';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='MONTAJ '+step+' / 5';active=t.id;drawParts()}
 setTask();
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let selectedObj=null,offset=new THREE.Vector3();
 function pick(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const targets=[shaft,tray,bowl,hose,mouth];const hits=ray.intersectObjects(targets,true);return hits.length?hits[0].object:null}
