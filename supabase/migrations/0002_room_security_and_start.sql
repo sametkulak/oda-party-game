@@ -85,3 +85,24 @@ $$;
 
 revoke all on function public.start_room(uuid) from public;
 grant execute on function public.start_room(uuid) to authenticated;
+
+
+-- Enable live lobby updates without requiring a manual Dashboard step.
+do $$
+declare
+  v_table text;
+begin
+  foreach v_table in array array['rooms', 'room_players', 'game_sessions']
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = v_table
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', v_table);
+    end if;
+  end loop;
+end;
+$$;
