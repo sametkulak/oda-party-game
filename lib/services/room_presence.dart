@@ -10,6 +10,7 @@ class RoomPresenceService with WidgetsBindingObserver {
     required this.roomId,
     required bool initialIsHost,
     required this.onHostChanged,
+    this.onResumed,
   }) : _isHost = initialIsHost {
     WidgetsBinding.instance.addObserver(this);
     _sendHeartbeat();
@@ -18,6 +19,7 @@ class RoomPresenceService with WidgetsBindingObserver {
 
   final String roomId;
   final void Function(bool isHost) onHostChanged;
+  final Future<void> Function()? onResumed;
   Timer? _timer;
   bool _isHost;
   bool _busy = false;
@@ -25,7 +27,12 @@ class RoomPresenceService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _sendHeartbeat();
+    if (state == AppLifecycleState.resumed) unawaited(_refreshAfterResume());
+  }
+
+  Future<void> _refreshAfterResume() async {
+    await _sendHeartbeat();
+    if (!_disposed) await onResumed?.call();
   }
 
   Future<void> _sendHeartbeat() async {
