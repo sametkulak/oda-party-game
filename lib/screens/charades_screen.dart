@@ -176,6 +176,15 @@ class _CharadesScreenState extends State<CharadesScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (_error != null) Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFF4A3425), borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                const Expanded(child: Text('Bağlantı yenilenemedi. İnternet geldiğinde tekrar deneyebilirsin.', style: TextStyle(color: Colors.white70, fontSize: 12))),
+                TextButton(onPressed: _load, child: const Text('Yenile')),
+              ]),
+            ),
             Row(
               children: [
                 Expanded(child: _scoreCard('MOR TAKIM', scores, 1)),
