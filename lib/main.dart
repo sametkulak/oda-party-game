@@ -10,6 +10,7 @@ import 'services/oda_backend.dart';
 import 'services/room_presence.dart';
 import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
+import 'screens/pictionary_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -60,6 +61,7 @@ const games = <String, String>{
   'Hızlı Quiz': 'quick_quiz',
   'Gizli Kimlik': 'undercover',
   'Anlat Bakalım': 'charades',
+  'Çiz Bakalım': 'pictionary',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -162,9 +164,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Hızlı Quiz', child: Text('🧠  Hızlı Quiz')),
                   DropdownMenuItem(value: 'Gizli Kimlik', child: Text('🕵️  Gizli Kimlik')),
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
+                  DropdownMenuItem(value: 'Çiz Bakalım', child: Text('🎨  Çiz Bakalım')),
                 ],
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
+                  if (_selectedGame == 'Çiz Bakalım' && _playerLimit > 8) _playerLimit = 8;
                 }),
               ),
               const SizedBox(height: 12),
@@ -173,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Expanded(child: Text('Oyuncu sınırı')),
                   IconButton(onPressed: _playerLimit > 2 ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
                   Text('$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(onPressed: _playerLimit < 20 ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  IconButton(onPressed: _playerLimit < (_selectedGame == 'Çiz Bakalım' ? 8 : 20) ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -602,6 +606,11 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         (isPlaying || _room?.status == 'finished') &&
         _room?.gameKey == 'charades') {
       return CharadesScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'pictionary') {
+      return PictionaryScreen(roomId: widget.roomId!, isHost: isHost);
     }
     return Scaffold(
       appBar: AppBar(
