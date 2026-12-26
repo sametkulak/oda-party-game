@@ -47,8 +47,8 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0003_quick_quiz.sql`
    - `supabase/migrations/0004_undercover_game.sql`
    - `supabase/migrations/0005_charades_game.sql`
-  - `supabase/migrations/0006_room_presence_and_host_handoff.sql`
-  - `supabase/migrations/0007_undercover_disconnect_handling.sql`
+   - `supabase/migrations/0006_room_presence_and_host_handoff.sql`
+   - `supabase/migrations/0007_undercover_disconnect_handling.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
