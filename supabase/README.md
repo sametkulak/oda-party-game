@@ -19,6 +19,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 11. `migrations/0011_quiz_server_timer.sql`
 12. `migrations/0012_undercover_host_independent_resolution.sql`
 13. `migrations/0013_rejoin_existing_room.sql`
+14. `migrations/0014_charades_wrong_answer_penalty.sql`
 
 ## Dashboard ayarları
 
@@ -35,6 +36,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - İstemci yalnızca publishable/anon key kullanır.
 - Oda oluşturma, katılma, oy başlatma ve oyun puanlama işlemleri sunucu tarafı RPC fonksiyonlarıyla doğrulanır.
 - Gizli Kimlik rol/kelimeleri ve Anlat Bakalım kartları doğrudan istemci tablosu sorgularına açık değildir.
+- Anlat Bakalım'da doğru cevap +1 puan, yanlış kelime -1 puandır; takım puanı sıfırın altına düşmez. Pas puanı değiştirmez. Her oyuncu iki tur tamamladığında oyun biter.
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
 - Uygulama arka plandan döndüğünde istemci heartbeat gönderip oyun durumunu yeniden sorgular. Aynı anonim Auth oturumu korunuyorsa `join_room` mevcut oyuncunun bağlantısını tekrar etkinleştirir ve devam eden/bitmiş oyuna geri dönmesini sağlar. Yeni oyuncular başlamış oyuna katılamaz.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
