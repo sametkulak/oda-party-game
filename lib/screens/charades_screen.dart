@@ -104,6 +104,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
     final me = data['my_user_id'] as String? ?? '';
     final current = data['current_player_id'] as String? ?? '';
     final isMyTurn = me == current;
+    final gameFinished = data['phase'] == 'finished';
     final team = data['current_team'] as int? ?? 1;
     final card = data['my_card'] is Map
         ? Map<String, dynamic>.from(data['my_card'] as Map)
@@ -133,7 +134,27 @@ class _CharadesScreenState extends State<CharadesScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            Container(
+            if (gameFinished) ...[
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF263D35),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFF67D6A3)),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(Icons.emoji_events, color: Color(0xFFFFD166), size: 42),
+                    SizedBox(height: 8),
+                    Text('OYUN TAMAMLANDI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 4),
+                    Text('İki turun sonunda skorlar belli oldu.', style: TextStyle(color: Colors.white70)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (!gameFinished) Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -223,7 +244,7 @@ class _CharadesScreenState extends State<CharadesScreen> {
                   style: const TextStyle(color: Colors.white70, height: 1.5),
                 ),
               ),
-            if (widget.isHost) ...[
+            if (widget.isHost && !gameFinished) ...[
               const SizedBox(height: 14),
               FilledButton.tonal(
                 onPressed: _busy ? null : () => _run(
