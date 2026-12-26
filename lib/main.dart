@@ -1040,7 +1040,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
           decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(15)),
           child: Text(feedback, style: const TextStyle(height: 1.4)),
         ),
-        if (_remaining == 0 && _result == null) const Text('Süre doldu. Sonraki soru için oda sahibi bekleniyor.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        if (_remaining == 0 && _result == null) const Text('Süre doldu. Sonraki soru sunucu tarafından açılıyor.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 24),
         const Text('PUAN DURUMU', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold, letterSpacing: 1)),
         const SizedBox(height: 10),
