@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import 'oda_backend.dart';
 
 /// Keeps the room presence alive while a game screen is open and follows host handoff.
-class RoomPresenceService {
+class RoomPresenceService with WidgetsBindingObserver {
   RoomPresenceService({
     required this.roomId,
     required bool initialIsHost,
     required this.onHostChanged,
   }) : _isHost = initialIsHost {
+    WidgetsBinding.instance.addObserver(this);
     _sendHeartbeat();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _sendHeartbeat());
   }
@@ -19,6 +22,11 @@ class RoomPresenceService {
   bool _isHost;
   bool _busy = false;
   bool _disposed = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _sendHeartbeat();
+  }
 
   Future<void> _sendHeartbeat() async {
     if (_busy || _disposed) return;
@@ -39,6 +47,7 @@ class RoomPresenceService {
 
   void dispose() {
     _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
   }
 }
