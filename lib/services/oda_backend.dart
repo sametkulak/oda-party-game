@@ -97,7 +97,7 @@ class OdaBackend {
         .single();
     final players = await client
         .from('room_players')
-        .select('id, user_id, display_name, is_host, is_ready, joined_at')
+        .select('id, user_id, display_name, is_host, is_ready, is_connected, last_seen_at, joined_at')
         .eq('room_id', roomId)
         .order('joined_at');
     return OdaRoom(
@@ -140,6 +140,14 @@ class OdaBackend {
           callback: (_) => onChanged(),
         )
         .subscribe();
+  }
+
+  static Future<void> heartbeatRoom(String roomId) async {
+    await client.rpc('heartbeat_room', params: {'p_room_id': roomId});
+  }
+
+  static Future<void> leaveRoom(String roomId) async {
+    await client.rpc('leave_room', params: {'p_room_id': roomId});
   }
 
   static Future<Map<String, dynamic>> fetchCurrentQuizQuestion(String roomId) async {
