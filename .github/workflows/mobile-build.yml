@@ -53,6 +53,18 @@ jobs:
           with path.open("wb") as file:
               plistlib.dump(data, file)
           PY
+      - name: Set iOS deployment target
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path('ios/Podfile')
+          text = path.read_text()
+          text, count = re.subn(r"^#?\\s*platform :ios,.*$", "platform :ios, '15.5'", text, count=1, flags=re.M)
+          if count == 0:
+              text = "platform :ios, '15.5'\\n" + text
+          path.write_text(text)
+          PY
       - name: Install packages
         run: flutter pub get
       - name: Build iOS simulator app
