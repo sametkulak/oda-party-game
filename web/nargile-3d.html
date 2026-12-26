@@ -42,7 +42,7 @@ button.secondary{background:#29243c}button:disabled{opacity:.4}
 const uid='422820f79eed4502ac419b2fe9875696';
 const frame=document.getElementById('api-frame');
 const client=new Sketchfab('1.12.1',frame);
-let api=null,nodes=[],selected=null,selectedGroup=null,originalMatrices=new Map(),detached=new Set(),step=0,score=0;
+let api=null,nodes=[],selected=null,selectedGroup=null,originalMatrices=new Map(),detached=new Set(),detachedIds=new Set(),step=0,score=0;
 const tasks=[
  {title:'Cam hazneyi ayır',desc:'Nesne listesinden cam hazneye karşılık gelen parçayı seç ve modelden ayır.' ,key:'glass'},
  {title:'Metal gövdeyi ayır',desc:'Ana metal gövde nesnesini seçip montaj konumundan çıkar.',key:'stem'},
@@ -93,7 +93,7 @@ async function detachSelected(){
  m[12]+=offset[0];m[13]+=offset[1];m[14]+=offset[2];
  const ok=await setMatrix(id,m);
  if(!ok){statusEl.textContent='Parça hareket ettirilemedi.';return}
- if(selectedGroup)detached.add(selectedGroup);
+ if(selectedGroup)detached.add(selectedGroup);else detachedIds.add(id);
  attachBtn.disabled=false;detachBtn.disabled=true;statusEl.textContent=(selectedGroup?label(selectedGroup):getName(selected))+' ayrıldı. Şimdi yuvaya geri oturt.';nextBtn.disabled=true;
 }
 async function attachSelected(){
@@ -101,7 +101,7 @@ async function attachSelected(){
  const id=selected.instanceID,m=originalMatrices.get(id);
  if(!m)return;
  const ok=await setMatrix(id,m.slice());if(!ok){statusEl.textContent='Parça yerine oturtulamadı.';return}
- if(selectedGroup)detached.delete(selectedGroup);
+ if(selectedGroup)detached.delete(selectedGroup);else detachedIds.delete(id);
  score+=100;document.querySelector('#score').textContent=score+' PUAN';
  statusEl.textContent='Parça orijinal montaj konumuna oturdu. +100 puan';
  sendStep(step);attachBtn.disabled=true;detachBtn.disabled=false;nextBtn.disabled=false;
@@ -109,7 +109,7 @@ async function attachSelected(){
 function sendStep(index){const payload={stepIndex:index,score};if(window.NargileGame?.postMessage)window.NargileGame.postMessage(JSON.stringify(payload));window.parent.postMessage({channel:'NargileGame',...payload},'*')}
 function renderTask(){
  if(step>=tasks.length){taskEl.textContent='MONTAJ PARKURU TAMAMLANDI';descEl.textContent='Beş bağımsız 3D nesne başarıyla ayrıldı ve tekrar yerine oturtuldu.';document.querySelector('#progress').textContent='5 / 5';detachBtn.disabled=true;attachBtn.disabled=true;nextBtn.disabled=true;return}
- const t=tasks[step];taskEl.textContent=t.title;descEl.textContent=t.desc;document.querySelector('#progress').textContent=(step+1)+' / 5';nextBtn.disabled=true;detachBtn.disabled=!selected;attachBtn.disabled=!selected||!detached.has(t.key);
+ const t=tasks[step];taskEl.textContent=t.title;descEl.textContent=t.desc;document.querySelector('#progress').textContent=(step+1)+' / 5';nextBtn.disabled=true;detachBtn.disabled=!selected;attachBtn.disabled=!selected||!(selectedGroup?detached.has(selectedGroup):detachedIds.has(selected.instanceID));
 }
 nextBtn.onclick=()=>{step++;selected=null;selectedGroup=null;detachBtn.disabled=true;attachBtn.disabled=true;renderParts();renderTask();statusEl.textContent='Yeni montaj istasyonu hazır.'};
 detachBtn.onclick=detachSelected;attachBtn.onclick=attachSelected;
