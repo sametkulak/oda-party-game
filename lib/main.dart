@@ -596,7 +596,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
     final start = DateTime.tryParse(q['question_started_at'] as String? ?? '');
     if (start == null) return;
     final duration = q['duration_seconds'] as int? ?? 15;
-    final left = (duration - DateTime.now().difference(start.toLocal()).inMilliseconds / 1000).ceil().clamp(0, duration);
+    final left = (duration - DateTime.now().difference(start.toLocal()).inMilliseconds / 1000).ceil().clamp(0, duration).toInt();
     if (left != _remaining && mounted) setState(() => _remaining = left);
   }
 
