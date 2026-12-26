@@ -52,6 +52,60 @@ const bowl=lathe([[.12,0],[.28,.02],[.34,.12],[.31,.2],[.24,.26],[.2,.35],[.3,.4
 const ring= new THREE.Mesh(new THREE.TorusGeometry(.31,.035,12,48),brass);ring.rotation.x=Math.PI/2;ring.position.y=2.82;base.add(ring);
 const hoseCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(.12,1.65,.12),new THREE.Vector3(.75,1.9,.3),new THREE.Vector3(1.25,1.35,.55),new THREE.Vector3(1.55,.55,.65),new THREE.Vector3(1.9,.28,.65)]);const hose=new THREE.Mesh(new THREE.TubeGeometry(hoseCurve,80,.075,12,false),new THREE.MeshStandardMaterial({color:0x5a3c72,roughness:.36}));base.add(hose);
 const mouth= new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,.58,24),black);mouth.rotation.z=-.18;mouth.position.set(1.9,.3,.65);base.add(mouth);
+
+// Product-detail pass: precision collars, engraved trim, glass facets and hardware.
+const goldEdge = new THREE.MeshStandardMaterial({color:0xd1ad6a,metalness:.9,roughness:.2});
+const darkChrome = new THREE.MeshStandardMaterial({color:0x252b33,metalness:.88,roughness:.22});
+function torusAt(parent,r,t,y,mat){const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,72),mat);m.rotation.x=Math.PI/2;m.position.y=y;parent.add(m);return m;}
+function cylinderAt(parent,rt,rb,h,y,mat,radial=48){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,radial),mat);m.position.y=y;m.castShadow=true;parent.add(m);return m;}
+torusAt(base,.405,.018,.27,goldEdge);
+torusAt(base,.438,.012,.39,darkChrome);
+torusAt(base,.31,.014,.78,goldEdge);
+torusAt(base,.225,.014,1.17,goldEdge);
+torusAt(base,.105,.018,1.31,darkChrome);
+torusAt(base,.115,.016,2.16,goldEdge);
+torusAt(base,.59,.018,2.31,darkChrome);
+torusAt(base,.585,.012,2.35,goldEdge);
+torusAt(base,.32,.018,2.86,goldEdge);
+cylinderAt(base,.16,.18,.075,1.28,brass);
+cylinderAt(base,.14,.16,.06,2.13,darkChrome);
+cylinderAt(base,.19,.15,.07,2.88,brass);
+for(let i=0;i<12;i++){
+ const a=i*Math.PI/6;
+ const pin=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),goldEdge);
+ pin.position.set(Math.cos(a)*.48,.30,Math.sin(a)*.48);base.add(pin);
+}
+for(let i=0;i<8;i++){
+ const a=i*Math.PI/4;
+ const stud=new THREE.Mesh(new THREE.SphereGeometry(.025,12,8),goldEdge);
+ stud.position.set(Math.cos(a)*.31,2.34,Math.sin(a)*.31);base.add(stud);
+}
+// Ornamental bands and a visible internal downstem through the transparent vessel.
+const innerTube=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.68,24),darkChrome);
+innerTube.position.set(0,.66,0);base.add(innerTube);
+const foot=lathe([[.18,0],[.37,.02],[.42,.08],[.39,.14],[.25,.18],[.18,.15]],brass);
+foot.position.y=.12;base.add(foot);
+for(let i=0;i<3;i++){
+ const leg=new THREE.Mesh(new THREE.SphereGeometry(.09,20,12),darkChrome);
+ const a=i*Math.PI*2/3;leg.position.set(Math.cos(a)*.29,.08,Math.sin(a)*.29);base.add(leg);
+}
+// Corrugated hose sleeve and metal hose couplings.
+const hoseRings=new THREE.Group();base.add(hoseRings);
+for(let i=0;i<24;i++){
+ const t=i/23, p=hoseCurve.getPoint(t);
+ const tangent=hoseCurve.getTangent(t);
+ const rib=new THREE.Mesh(new THREE.TorusGeometry(.078,.012,8,20),darkChrome);
+ rib.position.copy(p);rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tangent);hoseRings.add(rib);
+}
+const hoseConnector=cylinderAt(base,.095,.095,.16,1.63,brass,32);
+hoseConnector.rotation.z=Math.PI/2;hoseConnector.position.set(.3,1.7,.18);
+const mouthRing=cylinderAt(base,.075,.075,.055,.3,goldEdge,32);
+mouthRing.rotation.z=-.18;mouthRing.position.set(1.9,.3,.65);
+// A studio tabletop with a subtle inlaid perimeter.
+const tableRing=new THREE.Mesh(new THREE.TorusGeometry(2.36,.018,8,128),goldEdge);
+tableRing.rotation.x=Math.PI/2;tableRing.position.y=.145;scene.add(tableRing);
+const mat=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.018,64),new THREE.MeshStandardMaterial({color:0x211b2c,roughness:.9}));
+mat.position.y=.16;scene.add(mat);
 const parts=[
  {id:'body',label:'Gövde',obj:shaft,home:[0,1.12,0],start:[-1.35,1.35,0]},
  {id:'tray',label:'Tepsi',obj:tray,home:[0,2.27,0],start:[1.25,1.35,0]},
