@@ -22,7 +22,9 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Oda sahibine özel oyunu başlatma işlemi
 - [x] Oda daveti için QR kod gösterimi
 - [x] Kamerayla QR tarayıp oda kodunu otomatik doldurma
-- [ ] Üç oyunun oynanabilir oyun motorları ve puanlama
+- [x] Hızlı Quiz için 10 soruluk çevrimiçi oyun akışı ve süreli cevaplama
+- [x] Sunucu tarafında cevap doğrulama ve hız bonuslu puanlama
+- [ ] Gizli Kimlik ve Anlat Bakalım oyun motorları
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
@@ -34,6 +36,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
 3. Supabase SQL Editor içinde sırasıyla şu dosyaları çalıştır:
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_room_security_and_start.sql`
+   - `supabase/migrations/0003_quick_quiz.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
@@ -56,4 +59,4 @@ flutter test
 
 ## Güvenlik
 
-Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` yalnızca oda sahibi tarafından çağrılabilir. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı istemciye açık tablolarda tutulmaz; cevap doğrulama ve puan hesaplama veritabanı RPC fonksiyonlarında yapılır. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
