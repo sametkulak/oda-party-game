@@ -386,7 +386,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_demo) {\n      _loadRoom();\n    } else {\n      _loading = false;\n    }
+    if (!_demo) {
+      _loadRoom();
+    } else {
+      _loading = false;
+    }
   }
 
   Future<void> _loadRoom() async {
@@ -411,7 +415,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void dispose() {
     final channel = _channel;
-    if (channel != null) {\n      OdaBackend.leaveChannel(channel);\n    }
+    if (channel != null) {
+      OdaBackend.leaveChannel(channel);
+    }
     super.dispose();
   }
 
