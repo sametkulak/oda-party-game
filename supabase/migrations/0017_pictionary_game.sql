@@ -448,9 +448,9 @@ grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
 grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
 grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
 
-create extension if not exists pg_cron with schema pg_catalog;
-select cron.schedule('oda-pictionary-turn-advance','10 seconds',
-  $job$select public.advance_expired_pictionary_turns();$job$);
+-- Turn expiry is advanced by connected clients through finish_pictionary_turn.
+-- pg_cron uses minute-based schedules on common Supabase installations, so do
+-- not install or schedule a sub-minute job from this migration.
 
 do $$
 begin
