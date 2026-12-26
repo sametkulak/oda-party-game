@@ -140,7 +140,7 @@ begin
   delete from public.drawing_guesses where room_id=p_room_id;
   delete from public.drawing_strokes where room_id=p_room_id;
   insert into public.drawing_scores(room_id,user_id,score)
-  select p_room_id, unnest(v_ids), 0;
+  select p_room_id, player_id, 0 from unnest(v_ids) as player_id;
 
   insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
   values(p_room_id,1,v_first,v_word.id);
@@ -298,7 +298,7 @@ begin
   where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
 
   v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
-  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iii ssgguuoo cc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
   v_guess_norm:=replace(v_guess_norm,' ','');
   v_word_norm:=replace(v_word_norm,' ','');
   if v_guess_norm<>v_word_norm then
