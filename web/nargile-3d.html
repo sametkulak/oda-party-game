@@ -1,138 +1,68 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ODA Nargile Atölyesi 3D</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ODA • Gerçek 3D Nargile Atölyesi</title>
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080811;font-family:system-ui,-apple-system,sans-serif;color:#fff}
-#stage{position:absolute;inset:0}canvas{display:block;touch-action:none}
-#top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
-.pill{background:#171426d9;border:1px solid #8066d9;border-radius:18px;padding:9px 13px;font-size:12px;letter-spacing:.7px;backdrop-filter:blur(12px)}
-#bottom{position:absolute;bottom:12px;left:12px;right:12px;background:#171426ed;border:1px solid #8066d9;border-radius:22px;padding:14px 15px;backdrop-filter:blur(14px)}
-#task{font-size:17px;font-weight:800;margin:0 0 5px}#hint{font-size:12px;color:#c7c0d8;margin-bottom:11px}
-#parts{display:flex;gap:8px;overflow:auto;padding-bottom:2px}
-.part{white-space:nowrap;border:1px solid #6c5a9c;background:#302747;color:white;border-radius:13px;padding:10px 12px;font-weight:700;font-size:12px}
-.part.active{background:#7054a5;border-color:#d3c3ff}
-#status{font-size:11px;color:#a9e8c2;margin-top:8px;min-height:14px}
-#hintRotate{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:10px;color:#aaa3bb;background:#11101dbb;padding:6px 10px;border-radius:20px;pointer-events:none}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080811;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+#viewer{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#292239,#080811 72%)}
+#viewer iframe{width:100%;height:100%;border:0}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#171426e8;border:1px solid #8066d9;border-radius:18px;padding:9px 12px;font-size:11px;letter-spacing:.6px;backdrop-filter:blur(12px);white-space:nowrap}
+#hint{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:#11101dcc;border:1px solid #ffffff22;border-radius:20px;padding:7px 12px;color:#d4cde4;font-size:10px;white-space:nowrap;pointer-events:none}
+#bottom{position:absolute;left:12px;right:12px;bottom:12px;background:#171426f2;border:1px solid #8066d9;border-radius:20px;padding:14px;backdrop-filter:blur(16px);box-shadow:0 12px 50px #0009}
+#eyebrow{font-size:9px;letter-spacing:1.7px;color:#bba9ff;font-weight:800}
+#task{font-size:17px;font-weight:850;margin:4px 0}
+#description{font-size:12px;color:#c7c0d8;line-height:1.4}
+#actions{display:flex;gap:8px;margin-top:12px;align-items:center}
+button{border:1px solid #8066d9;background:#7054a5;color:white;border-radius:13px;padding:11px 14px;font-weight:800;font-size:12px}
+button:disabled{opacity:.45}
+#status{font-size:11px;color:#a9e8c2;min-height:15px;margin-top:8px}
+#credit{position:absolute;right:14px;bottom:175px;background:#11101dcc;border:1px solid #ffffff22;border-radius:10px;padding:7px 9px;font-size:9px;color:#d5cde4}
+#credit a{color:#d5c2ff}
+@media(min-width:700px){#bottom{left:24px;right:auto;bottom:24px;width:370px}#credit{bottom:220px}}
 </style>
 </head>
 <body>
-<div id="stage"></div>
-<div id="top"><div class="pill">ODA • 3D ATÖLYE</div><div style="display:flex;gap:8px"><div class="pill" id="score">0 PUAN</div><div class="pill" id="progress">MONTAJ 0 / 4</div></div></div>
-<div id="hintRotate">Sahneyi döndür • yakınlaştır • parçayı tutup sürükle</div>
-<div id="bottom"><div id="task">Atölye hazırlanıyor…</div><div id="hint">3D ekipman sahnesi yükleniyor.</div><div id="parts"></div><div id="status"></div></div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x080811);scene.fog=new THREE.Fog(0x080811,8,18);
-const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(5.2,4.4,7.2);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.querySelector('#stage').appendChild(renderer.domElement);const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.5,0);controls.minDistance=4;controls.maxDistance=12;controls.maxPolarAngle=Math.PI*.48;
-scene.add(new THREE.HemisphereLight(0xcbd9ff,0x24152d,2.1));const key=new THREE.DirectionalLight(0xffe1bd,3.5);key.position.set(4,8,5);key.castShadow=true;scene.add(key);const rim=new THREE.PointLight(0x9876ff,55,12);rim.position.set(-4,3,1);scene.add(rim);
-const floor=new THREE.Mesh(new THREE.CircleGeometry(6,64),new THREE.MeshStandardMaterial({color:0x171322,roughness:.72,metalness:.12}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;floor.receiveShadow=true;scene.add(floor);
-const table=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.5,.18,64),new THREE.MeshStandardMaterial({color:0x332b3a,roughness:.38,metalness:.25}));table.position.y=.05;table.receiveShadow=true;scene.add(table);
-const brass=new THREE.MeshStandardMaterial({color:0xb58a4d,metalness:.82,roughness:.24});
-const steel=new THREE.MeshStandardMaterial({color:0x9ba8b3,metalness:.92,roughness:.2});
-const black=new THREE.MeshStandardMaterial({color:0x171b23,metalness:.65,roughness:.25});
-const ceramic=new THREE.MeshStandardMaterial({color:0x24202e,metalness:.12,roughness:.28});
-const glass=new THREE.MeshPhysicalMaterial({color:0x9bcbd5,metalness:.04,roughness:.08,transmission:.72,thickness:.35,transparent:true,opacity:.42,ior:1.45});
-const water=new THREE.MeshPhysicalMaterial({color:0x399acb,metalness:.05,roughness:.12,transparent:true,opacity:.62});
-function lathe(points,mat,seg=64){return new THREE.Mesh(new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),seg),mat)}
-function groupAt(x,y,z){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g}
-const base=groupAt(0,0,0);
-const bowlProfile=[[.0,0],[.42,0],[.48,.12],[.43,.22],[.29,.34],[.25,.5],[.35,.58],[.36,.66],[.29,.72],[.22,.68],[.18,.55],[.17,.3],[.0,.3]];
-const vase=lathe([[0,0],[.34,0],[.48,.12],[.52,.32],[.46,.58],[.3,.78],[.22,1.02],[.24,1.12],[.2,1.16],[.17,1.04],[.22,.82],[.36,.58],[.4,.32],[.32,.12],[0,.1]],glass);vase.position.y=.12;vase.castShadow=true;base.add(vase);
-const waterMesh=new THREE.Mesh(new THREE.CylinderGeometry(.365,.39,.28,48),water);waterMesh.position.y=.35;vase.add(waterMesh);
-const shaft=lathe([[.09,0],[.12,.06],[.1,.12],[.075,.18],[.065,.9],[.1,1.02],[.12,1.08],[.1,1.14],[.07,1.18]],steel);shaft.position.y=1.12;shaft.castShadow=true;base.add(shaft);
-const collar=lathe([[.1,0],[.18,.03],[.18,.08],[.1,.11]],brass);collar.position.y=2.18;base.add(collar);
-const tray=lathe([[.12,0],[.6,0],[.64,.035],[.6,.08],[.12,.1]],brass);tray.position.y=2.27;tray.castShadow=true;base.add(tray);
-const bowl=lathe([[.12,0],[.28,.02],[.34,.12],[.31,.2],[.24,.26],[.2,.35],[.3,.42],[.34,.49],[.29,.54],[.18,.5],[.13,.4]],ceramic);bowl.position.y=2.38;bowl.castShadow=true;base.add(bowl);
-const ring= new THREE.Mesh(new THREE.TorusGeometry(.31,.035,12,48),brass);ring.rotation.x=Math.PI/2;ring.position.y=2.82;base.add(ring);
-const hoseCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(.12,1.65,.12),new THREE.Vector3(.75,1.9,.3),new THREE.Vector3(1.25,1.35,.55),new THREE.Vector3(1.55,.55,.65),new THREE.Vector3(1.9,.28,.65)]);const hose=new THREE.Mesh(new THREE.TubeGeometry(hoseCurve,80,.075,12,false),new THREE.MeshStandardMaterial({color:0x5a3c72,roughness:.36}));base.add(hose);
-const mouth= new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,.58,24),black);mouth.rotation.z=-.18;mouth.position.set(1.9,.3,.65);base.add(mouth);
-
-// Product-detail pass: precision collars, engraved trim, glass facets and hardware.
-const goldEdge = new THREE.MeshStandardMaterial({color:0xd1ad6a,metalness:.9,roughness:.2});
-const darkChrome = new THREE.MeshStandardMaterial({color:0x252b33,metalness:.88,roughness:.22});
-function torusAt(parent,r,t,y,mat){const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,72),mat);m.rotation.x=Math.PI/2;m.position.y=y;parent.add(m);return m;}
-function cylinderAt(parent,rt,rb,h,y,mat,radial=48){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,radial),mat);m.position.y=y;m.castShadow=true;parent.add(m);return m;}
-torusAt(vase,.405,.018,.15,goldEdge);
-torusAt(vase,.438,.012,.27,darkChrome);
-torusAt(vase,.31,.014,.66,goldEdge);
-torusAt(vase,.225,.014,1.05,goldEdge);
-torusAt(vase,.105,.018,1.19,darkChrome);
-torusAt(base,.115,.016,2.16,goldEdge);
-torusAt(base,.59,.018,2.31,darkChrome);
-torusAt(base,.585,.012,2.35,goldEdge);
-torusAt(base,.32,.018,2.86,goldEdge);
-cylinderAt(base,.16,.18,.075,1.28,brass);
-cylinderAt(base,.14,.16,.06,2.13,darkChrome);
-cylinderAt(base,.19,.15,.07,2.88,brass);
-for(let i=0;i<12;i++){
- const a=i*Math.PI/6;
- const pin=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),goldEdge);
- pin.position.set(Math.cos(a)*.48,.18,Math.sin(a)*.48);vase.add(pin);
-}
-for(let i=0;i<8;i++){
- const a=i*Math.PI/4;
- const stud=new THREE.Mesh(new THREE.SphereGeometry(.025,12,8),goldEdge);
- stud.position.set(Math.cos(a)*.31,2.34,Math.sin(a)*.31);base.add(stud);
-}
-// Ornamental bands and a visible internal downstem through the transparent vessel.
-const innerTube=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.68,24),darkChrome);
-innerTube.position.set(0,.66,0);base.add(innerTube);
-const foot=lathe([[.18,0],[.37,.02],[.42,.08],[.39,.14],[.25,.18],[.18,.15]],brass);
-foot.position.y=0;vase.add(foot);
-for(let i=0;i<3;i++){
- const leg=new THREE.Mesh(new THREE.SphereGeometry(.09,20,12),darkChrome);
- const a=i*Math.PI*2/3;leg.position.set(Math.cos(a)*.29,-.04,Math.sin(a)*.29);vase.add(leg);
-}
-// Corrugated hose sleeve and metal hose couplings.
-const hoseRings=new THREE.Group();base.add(hoseRings);
-for(let i=0;i<24;i++){
- const t=i/23, p=hoseCurve.getPoint(t);
- const tangent=hoseCurve.getTangent(t);
- const rib=new THREE.Mesh(new THREE.TorusGeometry(.078,.012,8,20),darkChrome);
- rib.position.copy(p);rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tangent);hoseRings.add(rib);
-}
-const hoseConnector=cylinderAt(base,.095,.095,.16,1.63,brass,32);
-hoseConnector.rotation.z=Math.PI/2;hoseConnector.position.set(.3,1.7,.18);
-const mouthRing=cylinderAt(base,.075,.075,.055,.3,goldEdge,32);
-mouthRing.rotation.z=-.18;mouthRing.position.set(1.9,.3,.65);
-// A studio tabletop with a subtle inlaid perimeter.
-const tableRing=new THREE.Mesh(new THREE.TorusGeometry(2.36,.018,8,128),goldEdge);
-tableRing.rotation.x=Math.PI/2;tableRing.position.y=.145;scene.add(tableRing);
-const mat=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.018,64),new THREE.MeshStandardMaterial({color:0x211b2c,roughness:.9}));
-mat.position.y=.16;scene.add(mat);
-const parts=[
- {id:'base',label:'Cam hazne',obj:vase,home:[0,.12,0],start:[-1.35,.55,0]},
- {id:'body',label:'Metal gövde',obj:shaft,home:[0,1.12,0],start:[-1.35,1.35,0]},
- {id:'tray',label:'Metal tepsi',obj:tray,home:[0,2.27,0],start:[1.25,1.35,0]},
- {id:'bowl',label:'Seramik başlık',obj:bowl,home:[0,2.38,0],start:[-1.25,2.55,0]},
- {id:'hose',label:'Hortum',obj:hose,home:[0,0,0],start:[1.1,.15,0]}
-];
-const queryParams=new URLSearchParams(location.search);const initialStep=Math.max(0,Math.min(6,Number(queryParams.get('step')||0)));const initialScore=Math.max(0,Number(queryParams.get('score')||0));parts.forEach((p,i)=>p.obj.position.set(...(i<initialStep?p.home:p.start)));if(initialStep>=6){waterMesh.scale.y=.93;waterMesh.position.y=.2712;}
-let active=null,dragging=false,completed=0;
+<div id="viewer">
+<iframe title="Amy Deluxe gerçekçi nargile 3D modeli" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen
+src="https://sketchfab.com/models/422820f79eed4502ac419b2fe9875696/embed?autostart=1&autospin=0.12&ui_theme=dark&ui_hint=2&ui_infos=0&ui_watermark=1"></iframe>
+</div>
+<div id="top"><div class="pill">ODA • GERÇEK 3D ATÖLYE</div><div style="display:flex;gap:7px"><div class="pill" id="score">0 PUAN</div><div class="pill" id="progress">İSTASYON 1 / 6</div></div></div>
+<div id="hint">3D modeli parmağınla döndür • iki parmakla yakınlaştır</div>
+<div id="credit">3D model: <a href="https://sketchfab.com/3d-models/hookah-422820f79eed4502ac419b2fe9875696" target="_blank" rel="noopener">Amy Deluxe • artyrey</a> · CC BY</div>
+<section id="bottom">
+<div id="eyebrow">NARGİLE EKİPMANI • GÖRSEL İNCELEME</div>
+<div id="task">Model yükleniyor…</div>
+<div id="description">Gerçek model hazırlanıyor.</div>
+<div id="actions"><button id="complete">İstasyonu tamamla</button><button id="next" disabled>Sonraki</button></div>
+<div id="status">Model yüklenirken 3D sahneyi döndürebilirsin.</div>
+</section>
+<script>
 const tasks=[
- {title:'Cam hazneyi yerleştir',hint:'Şeffaf cam hazneyi gövdenin alt yuvasına sürükle.',id:'base'},
- {title:'Metal gövdeyi oturt',hint:'Metal gövdeyi cam haznenin merkezindeki yuvaya taşı.',id:'body'},
- {title:'Metal tepsiyi yerleştir',hint:'Tepsiyi gövdenin üst bağlantı noktasına oturt.',id:'tray'},
- {title:'Seramik başlığı yerleştir',hint:'Seramik başlığı üst yuvaya dikkatlice taşı.',id:'bowl'},
- {title:'Hortumu bağla',hint:'Hortum ucunu yan bağlantı noktasına getir.',id:'hose'},
- {title:'Hazne sıvı seviyesini ayarla',hint:'Görsel göstergede işaretli aralığı yakala. Bu yalnızca güvenli bir su seviyesi simülasyonudur.',id:'water'}
+ ['Cam hazneyi incele','Modeldeki şeffaf alt hazneyi bul. Kamerayı döndürerek cam formunu farklı açılardan incele.'],
+ ['Metal gövdeyi incele','Haznenin merkezindeki metal ana gövdeyi model üzerinde bul.'],
+ ['Tepsi detayını incele','Gövdenin üst tarafındaki metal tepsi ve kenar detaylarını incele.'],
+ ['Seramik başlığı incele','En üstteki başlık parçasının şeklini ve yüzeyini incele.'],
+ ['Hortum ve bağlantıyı incele','Hortumun gövdeye bağlandığı bölgeyi model üzerinde bul.'],
+ ['Son görsel kontrol','Cam, metal, başlık ve hortum parçalarının modelde bulunduğunu kontrol et.']
 ];
-let step=initialStep,score=initialScore;const scoreEl=document.querySelector('#score');const taskEl=document.querySelector('#task'),hintEl=document.querySelector('#hint'),partsEl=document.querySelector('#parts'),statusEl=document.querySelector('#status'),progressEl=document.querySelector('#progress');
-function drawParts(){partsEl.innerHTML='';parts.forEach(p=>{const b=document.createElement('button');b.className='part'+(active===p.id?' active':'');b.textContent=p.label;b.onclick=()=>{active=p.id;statusEl.textContent='Seçildi: '+p.label+' • Model üzerinde sürükle';drawParts()};partsEl.appendChild(b)})}
-function notifyStep(){const payload={stepIndex:step-1,score};if(window.NargileGame?.postMessage){window.NargileGame.postMessage(JSON.stringify(payload));}window.parent.postMessage({channel:'NargileGame',...payload},'*');}
-function setTask(){const t=tasks[step];if(!t){taskEl.textContent='MONTAJ TAMAMLANDI';hintEl.textContent='Ekipman görsel kontrolü tamamlandı.';statusEl.textContent='Tüm parçalar doğru konumda.';progressEl.textContent='TAMAMLANDI 6 / 6';return}taskEl.textContent=t.title;hintEl.textContent=t.hint;progressEl.textContent='İSTASYON '+step+' / 6';active=t.id;drawParts();if(t.id==='water'){partsEl.innerHTML='<input id="waterLevel" type="range" min="0" max="100" value="25" style="width:100%;accent-color:#75c8ef"><button id="waterCheck" class="part active">Seviyeyi kontrol et</button>';const slider=document.querySelector('#waterLevel');slider.oninput=()=>{const v=Number(slider.value);waterMesh.scale.y=.35+v/100;waterMesh.position.y=.19+(.14*v/100);};document.querySelector('#waterCheck').onclick=()=>{const v=Number(slider.value);if(v>=52&&v<=64){step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Görsel seviye aralığı yakalandı! +100 puan';notifyStep();setTask()}else{statusEl.textContent='Gösterge hedef aralığın dışında. Yeniden ayarla.'}};}}
-setTask();
-const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let selectedObj=null,offset=new THREE.Vector3();
-function pick(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const targets=[vase,shaft,tray,bowl,hose,mouth];const hits=ray.intersectObjects(targets,true);return hits.length?hits[0].object:null}
-renderer.domElement.addEventListener('pointerdown',e=>{const hit=pick(e);if(!hit)return;const t=tasks[step];if(!t)return;const part=parts.find(p=>p.id===t.id);if(!part||!(hit===part.obj||part.obj.children?.includes(hit)))return;selectedObj=part.obj;dragging=true;controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);statusEl.textContent='Parçayı taşı…'});
-renderer.domElement.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;controls.enabled=true;const t=tasks[step];const p=parts.find(x=>x.id===t.id);if(p){const d=p.obj.position.distanceTo(new THREE.Vector3(...p.home));if(d<.48){p.obj.position.set(...p.home);step++;score+=100;scoreEl.textContent=score+' PUAN';statusEl.textContent='Parça yuvaya oturdu! +100 puan';notifyStep();setTask()}else{p.obj.position.set(...p.start);statusEl.textContent='Parça yuvaya tam oturmadı. Hedef noktaya yaklaştırıp bırak.'}}selectedObj=null});
-renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||!selectedObj)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);const pos=new THREE.Vector3();ray.ray.intersectPlane(plane,pos);selectedObj.position.x=THREE.MathUtils.clamp(pos.x,-1.8,1.8);selectedObj.position.y=THREE.MathUtils.clamp(pos.y,.2,3.4)});
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-</script></body></html>
+const q=new URLSearchParams(location.search);
+let step=Math.max(0,Math.min(tasks.length,Number(q.get('step')||0)));
+let score=Math.max(0,Number(q.get('score')||0));
+const task=document.querySelector('#task'),desc=document.querySelector('#description'),progress=document.querySelector('#progress'),scoreEl=document.querySelector('#score'),status=document.querySelector('#status'),complete=document.querySelector('#complete'),next=document.querySelector('#next');
+function render(){
+ scoreEl.textContent=score+' PUAN';
+ if(step>=tasks.length){task.textContent='GÖRSEL KONTROL TAMAMLANDI';desc.textContent='Model inceleme parkuru tamamlandı.';progress.textContent='TAMAMLANDI 6 / 6';complete.disabled=true;next.disabled=true;return}
+ task.textContent=tasks[step][0];desc.textContent=tasks[step][1];progress.textContent='İSTASYON '+(step+1)+' / 6';complete.disabled=false;next.disabled=true;
+}
+function sendStep(){const payload={stepIndex:step,score};if(window.NargileGame?.postMessage)window.NargileGame.postMessage(JSON.stringify(payload));window.parent.postMessage({channel:'NargileGame',...payload},'*')}
+complete.addEventListener('click',()=>{complete.disabled=true;score+=100;scoreEl.textContent=score+' PUAN';status.textContent='İnceleme kaydedildi. +100 puan';sendStep();next.disabled=false});
+next.addEventListener('click',()=>{if(step>=tasks.length)return;step++;status.textContent='Yeni istasyon hazır.';render()});
+render();
+</script>
+</body>
+</html>
