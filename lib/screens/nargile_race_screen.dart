@@ -175,7 +175,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
       });
 
     return Scaffold(
-      backgroundColor: Color(0xFF080811),
+      backgroundColor: const Color(0xFF080811),
       body: _state == null
           ? Center(
               child: _error != null
@@ -489,7 +489,7 @@ class _NargileRaceScreenState extends State<NargileRaceScreen> {
                         padding: EdgeInsets.only(bottom: 8),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
+                          children: const [
                             Icon(Icons.touch_app_rounded, color: Colors.white54, size: 15),
                             SizedBox(width: 6),
                             Text(
