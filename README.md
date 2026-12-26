@@ -26,7 +26,8 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Sunucu tarafında cevap doğrulama ve hız bonuslu puanlama
 - [x] Gizli Kimlik için özel rol/kelime kartları ve gizli oylama
 - [x] Oylama sonucu, eleme ve kazananın sunucu tarafında belirlenmesi
-- [ ] Anlat Bakalım oyun motoru
+- [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar ve sunucu tarafında puanlama
+- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
@@ -40,6 +41,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0002_room_security_and_start.sql`
    - `supabase/migrations/0003_quick_quiz.sql`
    - `supabase/migrations/0004_undercover_game.sql`
+   - `supabase/migrations/0005_charades_game.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
@@ -62,4 +64,4 @@ flutter test
 
 ## Güvenlik
 
-Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
+Tablolarda RLS açıktır. Oda yazma işlemleri doğrulanan RPC fonksiyonları üzerinden yürütülür. Oda üyeleri yalnızca üyesi oldukları odanın ve oyuncu listesinin kayıtlarını okuyabilir. `start_room` ve sonraki soru geçişi yalnızca oda sahibi tarafından çağrılabilir. Quiz cevap anahtarı ve Gizli Kimlik rol/kelime kartları istemciye açık tablolarda tutulmaz. Cevap doğrulama, puanlama, rol dağıtımı, oy kaydı ve eleme işlemleri veritabanı RPC fonksiyonlarında yapılır. Gizli Kimlik oyları oyun sonuçlanana kadar diğer oyunculara gösterilmez. Anlat Bakalım kartları yalnızca sırası gelen oyuncuya RPC üzerinden verilir; takım puanları sunucuda tutulur. Üretim öncesinde oda kodu deneme sınırları, kötüye kullanım koruması ve anonim kullanıcı yaşam döngüsü ayrıca sertleştirilmelidir.
