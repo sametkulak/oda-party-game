@@ -52,11 +52,12 @@ const ring= new THREE.Mesh(new THREE.TorusGeometry(.31,.035,12,48),brass);ring.r
 const hoseCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(.12,1.65,.12),new THREE.Vector3(.75,1.9,.3),new THREE.Vector3(1.25,1.35,.55),new THREE.Vector3(1.55,.55,.65),new THREE.Vector3(1.9,.28,.65)]);const hose=new THREE.Mesh(new THREE.TubeGeometry(hoseCurve,80,.075,12,false),new THREE.MeshStandardMaterial({color:0x5a3c72,roughness:.36}));base.add(hose);
 const mouth= new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,.58,24),black);mouth.rotation.z=-.18;mouth.position.set(1.9,.3,.65);base.add(mouth);
 const parts=[
- {id:'body',label:'Gövde',obj:shaft,home:[0,1.12,0],target:[0,1.12,0],done:true},
- {id:'tray',label:'Tepsi',obj:tray,home:[0,2.27,0],target:[0,2.27,0],done:true},
- {id:'bowl',label:'Seramik başlık',obj:bowl,home:[0,2.38,0],target:[0,2.38,0],done:true},
- {id:'hose',label:'Hortum',obj:hose,home:[0,0,0],target:[0,0,0],done:true}
+ {id:'body',label:'Gövde',obj:shaft,home:[0,1.12,0],start:[-1.35,1.35,0]},
+ {id:'tray',label:'Tepsi',obj:tray,home:[0,2.27,0],start:[1.25,1.35,0]},
+ {id:'bowl',label:'Seramik başlık',obj:bowl,home:[0,2.38,0],start:[-1.25,2.55,0]},
+ {id:'hose',label:'Hortum',obj:hose,home:[0,0,0],start:[1.1,.15,0]}
 ];
+parts.forEach(p=>p.obj.position.set(...p.start));
 let active=null,dragging=false,completed=0;
 const tasks=[
  {title:'Gövdeyi seç',hint:'Nargilenin merkezindeki metal boruyu bul ve seç.',id:'body'},
@@ -71,7 +72,7 @@ setTask();
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let selectedObj=null,offset=new THREE.Vector3();
 function pick(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const targets=[shaft,tray,bowl,hose,mouth];const hits=ray.intersectObjects(targets,true);return hits.length?hits[0].object:null}
 renderer.domElement.addEventListener('pointerdown',e=>{const hit=pick(e);if(!hit)return;const t=tasks[step];if(!t)return;const part=parts.find(p=>p.id===t.id);if(!part||!(hit===part.obj||part.obj.children?.includes(hit)))return;selectedObj=part.obj;dragging=true;controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);statusEl.textContent='Parçayı taşı…'});
-renderer.domElement.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;controls.enabled=true;const t=tasks[step];const p=parts.find(x=>x.id===t.id);if(p){p.done=true;step++;statusEl.textContent='Doğru yerleşim! +100 puan';setTask()}selectedObj=null});
+renderer.domElement.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;controls.enabled=true;const t=tasks[step];const p=parts.find(x=>x.id===t.id);if(p){const d=p.obj.position.distanceTo(new THREE.Vector3(...p.home));if(d<.48){p.obj.position.set(...p.home);step++;statusEl.textContent='Parça yuvaya oturdu! +100 puan';setTask()}else{p.obj.position.set(...p.start);statusEl.textContent='Parça yuvaya tam oturmadı. Hedef noktaya yaklaştırıp bırak.'}}selectedObj=null});
 renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||!selectedObj)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);const pos=new THREE.Vector3();ray.ray.intersectPlane(plane,pos);selectedObj.position.x=THREE.MathUtils.clamp(pos.x,-1.8,1.8);selectedObj.position.y=THREE.MathUtils.clamp(pos.y,.2,3.4)});
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
