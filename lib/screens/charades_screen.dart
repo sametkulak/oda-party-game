@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/oda_backend.dart';
 import '../services/room_presence.dart';
+import '../services/room_session_store.dart';
 
 class CharadesScreen extends StatefulWidget {
   const CharadesScreen({super.key, required this.roomId, required this.isHost});
@@ -207,13 +208,22 @@ class _CharadesScreenState extends State<CharadesScreen> {
                     const SizedBox(height: 8),
                     const Text('OYUN TAMAMLANDI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)), 
                     const SizedBox(height: 4),
-                    const Text('İki turun sonunda skorlar belli oldu.', style: TextStyle(color: Colors.white70)), 
+                    const Text('Her oyuncu iki kez anlattı. Oyun tamamlandı.', style: TextStyle(color: Colors.white70)), 
                     const SizedBox(height: 8),
                     Text(winnerText, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFFD166))),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _returnHome,
+                  icon: const Icon(Icons.home_rounded),
+                  label: const Text('Ana sayfaya dön'),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
+                ),
+              ),
             ],
             if (!gameFinished) Container(
               padding: const EdgeInsets.all(20),
@@ -299,6 +309,23 @@ class _CharadesScreenState extends State<CharadesScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy || _remaining == 0 ? null : () => _run(
+                    () => OdaBackend.charadesCardAction(roomId: widget.roomId, action: 'wrong'),
+                    'Ceza puanı uygulanamadı.',
+                  ),
+                  icon: const Icon(Icons.remove_circle_outline),
+                  label: const Text('Yanlış kelime  -1 puan'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
             ] else
               Container(
                 padding: const EdgeInsets.all(20),
@@ -351,6 +378,12 @@ class _CharadesScreenState extends State<CharadesScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _returnHome() async {
+    await RoomSessionStore.clear();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Widget _scoreCard(String title, List<Map<String, dynamic>> scores, int team) {
