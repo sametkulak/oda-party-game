@@ -496,6 +496,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         // If offline, the server-side heartbeat timeout will mark this player disconnected.
       }
     }
+    await RoomSessionStore.clear();
     if (mounted) Navigator.pop(context);
   }
 
@@ -1144,7 +1145,13 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
           Text('${entry.value['score'] ?? 0} puan', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFCFBFFF))),
         ]),
       )),
-      OutlinedButton(onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst), child: const Text('Ana sayfaya dön')),
+      OutlinedButton(
+        onPressed: () async {
+          await RoomSessionStore.clear();
+          if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+        child: const Text('Ana sayfaya dön'),
+      ),
     ])),
   );
 }
