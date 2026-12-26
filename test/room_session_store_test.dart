@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/services/room_session_store.dart';
+import 'package:oda_party_game/services/room_session_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
