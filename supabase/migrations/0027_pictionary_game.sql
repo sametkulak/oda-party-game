@@ -459,11 +459,11 @@ begin
   alter publication supabase_realtime add table public.drawing_strokes;
 exception when duplicate_object then null;
 end $$;
-do $ begin
+do $$ begin
   alter publication supabase_realtime add table public.drawing_scores;
 exception when duplicate_object then null;
 end $$;
-do $ begin
+do $$ begin
   alter publication supabase_realtime add table public.drawing_guesses;
 exception when duplicate_object then null;
 end $$;
