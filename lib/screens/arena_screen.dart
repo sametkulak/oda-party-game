@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -321,8 +322,9 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               _ResultPanel(winner: winner,
                 survivors: _players.values.where((p) => !p.eliminated).map((p) => p.name).toList(),
                 onExit: () async {
+                  final navigator = Navigator.of(context);
                   await OdaBackend.leaveRoom(widget.roomId);
-                  if (mounted) Navigator.of(context).pop();
+                  if (mounted) navigator.pop();
                 })
             else ...[
               Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 2),
