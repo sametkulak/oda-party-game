@@ -4,11 +4,11 @@ Bu klasördeki SQL migration dosyaları uygulamanın veritabanı şemasını, g�
 
 ## Kurulum sırası
 
-**Yeni ve boş bir Supabase projesi** için en kolay yöntem, SQL Editor'da `setup_all.sql` dosyasının tamamını tek seferde çalıştırmaktır. Bu dosya 0001-0017 ve 0020-0027 migration içeriklerini doğru sırayla birleştirir. Nargile Atölyesi'ne ait 0018/0019 migration'ları bilerek dahil edilmemiştir; 0020 migration'ı eski kurulumlarda bu özelliği temizler.
+**Yeni ve boş bir Supabase projesi** için en kolay yöntem, SQL Editor'da `setup_all.sql` dosyasının tamamını tek seferde çalıştırmaktır. Bu dosya 0001-0017 ve 0020-0028 migration içeriklerini doğru sırayla birleştirir. Nargile Atölyesi'ne ait 0018/0019 migration'ları bilerek dahil edilmemiştir; 0020 migration'ı eski kurulumlarda bu özelliği temizler.
 
 Alternatif olarak yalnızca migration dosyalarını şu sırayla çalıştır:
 
-`0001` → `0002` → `0003` → `0004` → `0005` → `0006` → `0007` → `0008` → `0009` → `0010` → `0011` → `0012` → `0013` → `0014` → `0015` → `0016` → `0017` → `0020` → `0021` → `0022` → `0023` → `0024` → `0025` → `0026` → `0027`.
+`0001` → `0002` → `0003` → `0004` → `0005` → `0006` → `0007` → `0008` → `0009` → `0010` → `0011` → `0012` → `0013` → `0014` → `0015` → `0016` → `0017` → `0020` → `0021` → `0022` → `0023` → `0024` → `0025` → `0026` → `0027` → `0028`.
 
 Bu kurulum dosyası yalnızca **boş/yeni proje** içindir. Mevcut canlı veritabanında tekrar çalıştırma; mevcut projelerde yalnızca henüz uygulanmamış migration'lar, migration geçmişi kontrol edilerek uygulanmalıdır.
 
@@ -16,7 +16,7 @@ Bu kurulum dosyası yalnızca **boş/yeni proje** içindir. Mevcut canlı verita
 
 1. Supabase'te yeni bir proje oluştur.
 2. Authentication → Sign In / Providers bölümünden **Anonymous Sign-Ins** özelliğini etkinleştir.
-3. Yeni proje kurulumunda `setup_all.sql` dosyasını veya migration'ları yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql` ve `0011_quiz_server_timer.sql`, `pg_cron` uzantısını etkinleştirip zamanlanmış görevleri kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; 10 saniyelik alt-dakika zamanlaması için desteklenen Postgres sürümü gerekir. `0027_pictionary_game.sql` Çiz Bakalım tablolarını ve RPC fonksiyonlarını ekler.
+3. Yeni proje kurulumunda `setup_all.sql` dosyasını veya migration'ları yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql` ve `0011_quiz_server_timer.sql`, `pg_cron` uzantısını etkinleştirip zamanlanmış görevleri kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; 10 saniyelik alt-dakika zamanlaması için desteklenen Postgres sürümü gerekir. `0027_pictionary_game.sql` Çiz Bakalım tablolarını ve RPC fonksiyonlarını ekler; `0028_pictionary_turn_idempotency.sql` eşzamanlı tur bitirme isteklerinin sonraki turları atlamasını engeller.
 4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores`, `drawing_strokes`, `drawing_scores` ve `drawing_guesses` tablolarının `supabase_realtime` içinde bulunduğunu doğrula. `0015` migrasyonu özellikle `charades_scores` değişikliklerini canlı yayına ekler; böylece doğru/yanlış cevap puanı diğer telefonlarda anında güncellenir.
 5. Project Settings → API bölümünden Project URL ve publishable/anon key değerlerini al.
 6. Bu iki değeri Flutter derlemesine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` olarak aktar.
