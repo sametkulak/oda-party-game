@@ -1,4 +1,4 @@
-String? extractOdaRoomCode(String? rawValue) {
+String? extractRoomCode(String? rawValue) {
   if (rawValue == null || rawValue.trim().isEmpty) return null;
   final raw = rawValue.trim();
   final uri = Uri.tryParse(raw);
