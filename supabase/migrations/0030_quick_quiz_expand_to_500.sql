@@ -1,5 +1,5 @@
--- Add the second curated batch of 112 unique general-knowledge questions.
--- Together with the first 138-question batch this targets a 500-question active pool.
+-- Add 112 candidate questions. One overlaps with the existing pool, so this batch targets 492 active questions.
+-- The final eight unique questions are added by migration 0031.
 insert into public.quiz_questions (category,question,options,correct_index,explanation,is_active)
 values
 ('Türkiye','Amasra hangi ilimizin ilçesidir?','["Zonguldak","Bartın","Kastamonu","Sinop"]'::jsonb,1,'Amasra, Bartın iline bağlı tarihî bir kıyı ilçesidir.',true),
@@ -120,8 +120,8 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.quiz_questions where is_active = true;
-  if n <> 500 then
-    raise exception 'Expected exactly 500 active quiz questions, found %', n;
+  if n <> 492 then
+    raise exception 'Expected exactly 492 active quiz questions after batch two, found %', n;
   end if;
   if exists (
     select 1 from public.quiz_questions
