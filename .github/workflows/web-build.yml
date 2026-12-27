@@ -39,8 +39,8 @@ jobs:
         run: |
           flutter build web --release \
             --base-href "/oda-party-game/" \
-            --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
-            --dart-define=SUPABASE_ANON_KEY="${{ secrets.SUPABASE_ANON_KEY }}"
+            --dart-define=SUPABASE_URL="${{ secrets.PRODUCTION_SUPABASE_URL }}" \
+            --dart-define=SUPABASE_ANON_KEY="${{ secrets.PRODUCTION_SUPABASE_ANON_KEY }}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
