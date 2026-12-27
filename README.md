@@ -40,7 +40,6 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
 - [ ] Çiz Bakalım: 2-8 oyunculu çizim/tahmin oyunu (geliştirme dalında)
-- [x] Nargile Atölyesi için çok oyunculu ekipman tanıma ve güvenli kurulum yarışı
 - [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
@@ -67,7 +66,15 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0014_charades_wrong_answer_penalty.sql`
    - `supabase/migrations/0015_charades_score_realtime.sql`
    - `supabase/migrations/0016_charades_1000_cards_difficulty.sql`
-   - `supabase/migrations/0017_pictionary_game.sql` (Çiz Bakalım)
+   - `supabase/migrations/0017_charades_no_repeat_turn_advance.sql`
+   - `supabase/migrations/0020_remove_nargile_game.sql`
+   - `supabase/migrations/0021_quick_quiz_100_general_knowledge.sql`
+   - `supabase/migrations/0022_quick_quiz_more_general_knowledge.sql`
+   - `supabase/migrations/0023_quick_quiz_more_general_knowledge.sql`
+   - `supabase/migrations/0024_quick_quiz_complete_250_questions.sql`
+   - `supabase/migrations/0025_quick_quiz_40_unique_questions.sql`
+   - `supabase/migrations/0026_quick_quiz_250_questions_check.sql`
+   - `supabase/migrations/0027_pictionary_game.sql` (Çiz Bakalım)
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
