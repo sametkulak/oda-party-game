@@ -1,11 +1,11 @@
 # ODA
 
-ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynayabildiği mobil parti oyunu platformudur.
+ODA, masaüstü ve telefon tarayıcılarından aynı internet odasında birlikte oynanabilen web tabanlı parti oyunu platformudur.
 
 ## Ürün hedefi
 - 2–20 oyuncu
 - Oda kodu ve QR ile katılım
-- iOS ve Android arasında çapraz platform oyun
+- Masaüstü ve mobil tarayıcılarda ortak web oyun deneyimi
 - Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım, ODA Arena
 - ODA Arena: 2–8 oyunculu, gerçek zamanlı 2D hayatta kalma arenası
 
@@ -13,9 +13,17 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - Flutter / Dart
 - Supabase Auth (anonim oturum), PostgreSQL ve Realtime
 - QR kodu
-- GitHub Actions ile otomatik analiz, test, mobil ve web derlemesi\n- GitHub Pages üzerinden tarayıcıda çalışacak mobil uyumlu web sürümü (PWA hazırlığı)
+- GitHub Actions ile otomatik Flutter analizleri ve testleri\n- GitHub Actions ile otomatik Flutter Web derlemesi ve GitHub Pages yayını
 
-## Tarayıcı sürümü\n\nODA, Flutter Web ile iPhone Safari ve Android Chrome üzerinden açılabilecek şekilde derlenir. Her `main` güncellemesinde GitHub Actions web uygulamasını oluşturup GitHub Pages'e yayınlar. İlk yayın için depo ayarlarında **Settings → Pages → Build and deployment → Source: GitHub Actions** seçilmelidir.\n\nYayın adresi: https://sametkulak.github.io/oda-party-game/\n\nSupabase henüz yapılandırılmadıysa web sürümü önizleme modunda açılır; gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmalı, `SUPABASE_URL` ve `SUPABASE_ANON_KEY` GitHub Actions secrets olarak eklenmelidir. QR tarama için tarayıcıya kamera izni verilmesi gerekir.\n\n## Mevcut geliştirme durumu
+## Tarayıcı sürümü
+
+ODA yalnızca Flutter Web olarak yayınlanır. Masaüstü tarayıcılarında ve telefonların Safari/Chrome tarayıcılarında çalışır; Android APK veya iOS uygulaması üretilmez. `main` dalındaki web değişiklikleri GitHub Actions tarafından derlenip GitHub Pages'e yayınlanır.
+
+Yayın adresi: https://sametkulak.github.io/oda-party-game/
+
+Gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmış olmalı; `SUPABASE_URL` ve `SUPABASE_ANON_KEY` GitHub Actions secrets olarak tanımlanmalıdır. QR tarama için tarayıcıya kamera izni verilmelidir.
+
+## Mevcut geliştirme durumu
 - [x] Flutter ana ekranı ve oda oluşturma/katılma arayüzü
 - [x] Supabase anonim oturum açma istemcisi
 - [x] Gerçek oda oluşturma ve oda koduyla katılma RPC çağrıları
@@ -44,7 +52,7 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] ODA Arena: 2–8 oyunculu, 3D karakter sprite'ları ve detaylı animasyonlu arena, joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
 - [x] Oyuncu başına 3 can, hasar sonrası 2,5 saniye koruma ve son can bittiğinde eleme
 - [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
-- [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
+- [x] Web sürümünün GitHub Pages üzerinde yayını\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
@@ -98,7 +106,7 @@ flutter run \
   --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 ```
 
-Android/iOS mağaza derlemelerinde de aynı iki değer build-time define veya CI secret üzerinden verilmelidir. **service_role anahtarı hiçbir koşulda mobil uygulamaya veya GitHub deposuna eklenmemelidir.**
+Web istemcisi yalnızca publishable/anon anahtarı kullanmalıdır. **service_role anahtarı hiçbir koşulda tarayıcıya veya GitHub deposuna eklenmemelidir.**
 
 ## Yerel geliştirme
 
