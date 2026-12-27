@@ -6,7 +6,8 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - 2–20 oyuncu
 - Oda kodu ve QR ile katılım
 - iOS ve Android arasında çapraz platform oyun
-- Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım
+- Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım, ODA Arena
+- ODA Arena: 2–8 oyunculu, gerçek zamanlı 2D hayatta kalma arenası
 
 ## Teknoloji
 - Flutter / Dart
@@ -39,7 +40,9 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Tüm aktif oyuncular oy verdiğinde Gizli Kimlik oylamasını otomatik sonuçlandırma; host bağlantısına bağımlı olmama
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
-- [ ] Çiz Bakalım: 2-8 oyunculu çizim/tahmin oyunu (geliştirme dalında)
+- [x] Çiz Bakalım: 2–8 oyunculu gerçek zamanlı çizim/tahmin oyunu ve 200 kelimelik havuz
+- [x] ODA Arena: 2–8 oyunculu animasyonlu 2D hayatta kalma arenası, joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
+- [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
 - [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
@@ -76,6 +79,12 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0026_quick_quiz_250_questions_check.sql`
    - `supabase/migrations/0027_pictionary_game.sql` (Çiz Bakalım)
    - `supabase/migrations/0028_pictionary_turn_idempotency.sql` (tur geçişinde çift isteği engelleme)
+   - `supabase/migrations/0029_quick_quiz_expand_to_350.sql`
+   - `supabase/migrations/0030_quick_quiz_expand_to_500.sql`
+   - `supabase/migrations/0031_quick_quiz_complete_500_questions.sql`
+   - `supabase/migrations/0032_pictionary_expand_to_200_words.sql`
+   - `supabase/migrations/0033_arena_survival_game.sql`
+   - `supabase/migrations/0034_arena_shared_hazard_seed.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
