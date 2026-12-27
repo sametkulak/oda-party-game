@@ -1,5 +1,5 @@
 name: oda_party_game
-description: ODA - iOS ve Android icin ayni odada oynanan parti oyunlari.
+description: ODA - Tarayici uzerinden oynanan cok oyunculu parti oyunlari.
 publish_to: "none"
 version: 0.1.0+1
 environment:
@@ -18,4 +18,3 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
-  assets:
