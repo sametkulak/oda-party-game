@@ -567,16 +567,17 @@ class OdaBackend {
     return Map<String, dynamic>.from(result as Map);
   }
 
-  static Future<void> eliminateArenaPlayer({
+  static Future<Map<String, dynamic>> eliminateArenaPlayer({
     required String roomId,
     required String targetId,
     required String reason,
   }) async {
-    await client.rpc('eliminate_arena_player', params: {
+    final result = await client.rpc('eliminate_arena_player', params: {
       'p_room_id': roomId,
       'p_target_id': targetId,
       'p_reason': reason,
     });
+    return Map<String, dynamic>.from(result as Map);
   }
 
   static Future<void> finishArenaGame(String roomId) async {
