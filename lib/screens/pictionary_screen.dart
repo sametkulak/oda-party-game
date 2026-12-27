@@ -34,6 +34,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
   double _strokeWidth = 5;
   bool _eraser = false;
   bool _autoFinishTriggered = false;
+  bool _isDrawing = false;
+  int? _activePointer;
   int? _lastTurnNumber;
   List<Offset> _draft = const [];
   Map<String, dynamic>? _remoteDraft;
@@ -91,6 +93,11 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       if (turnNumber != _lastTurnNumber) {
         _lastTurnNumber = turnNumber;
         _autoFinishTriggered = false;
+        _activePointer = null;
+        _isDrawing = false;
+        _draft = const [];
+        _remoteDraft = null;
+        _remaining = 60;
       }
       setState(() {
         _state = value;
@@ -111,7 +118,12 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
 
   void _tick() {
     final raw = _state?['turn_ends_at'] as String?;
-    final end = raw == null ? null : DateTime.tryParse(raw);
+    DateTime? end = raw == null ? null : DateTime.tryParse(raw);
+    if (end == null) {
+      final startedRaw = _state?['turn_started_at'] as String?;
+      final started = startedRaw == null ? null : DateTime.tryParse(startedRaw);
+      if (started != null) end = started.add(const Duration(seconds: 60));
+    }
     if (end == null) return;
     final left = end.difference(DateTime.now().toUtc()).inSeconds.ceil().clamp(0, 60).toInt();
     if (mounted && left != _remaining) setState(() => _remaining = left);
@@ -128,8 +140,22 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       await OdaBackend.finishPictionaryTurn(widget.roomId);
       await _load();
     } catch (error) {
-      if (error.toString().contains('game_not_playing')) {
+      final message = error.toString();
+      if (message.contains('game_not_playing')) {
         await _load();
+      } else if (message.contains('turn_not_finished')) {
+        // Client and database clocks can differ by a fraction of a second.
+        // Refresh the authoritative deadline, then allow one clean retry.
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        await _load();
+        _autoFinishTriggered = false;
+      } else {
+        _autoFinishTriggered = false;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Tur geçişi tekrar denenecek.')),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -320,6 +346,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       ),
       body: SafeArea(
         child: ListView(
+          physics: _isDrawing ? const NeverScrollableScrollPhysics() : null,
           padding: const EdgeInsets.all(14),
           children: [
             Row(
@@ -354,16 +381,36 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: ColoredBox(
                     color: Colors.white,
-                    child: GestureDetector(
-                      onPanStart: isDrawer && !finished ? (details) {
-                        setState(() => _draft = [details.localPosition]);
+                    child: Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: isDrawer && !finished ? (event) {
+                        if (_activePointer != null) return;
+                        _activePointer = event.pointer;
+                        setState(() {
+                          _isDrawing = true;
+                          _draft = [event.localPosition];
+                        });
                         _broadcastDraftPreview();
                       } : null,
-                      onPanUpdate: isDrawer && !finished ? (details) {
-                        setState(() => _draft = [..._draft, details.localPosition]);
+                      onPointerMove: isDrawer && !finished ? (event) {
+                        if (_activePointer != event.pointer) return;
+                        setState(() => _draft = [..._draft, event.localPosition]);
                         _broadcastDraftPreview();
                       } : null,
-                      onPanEnd: isDrawer && !finished ? (_) => _saveDraft() : null,
+                      onPointerUp: isDrawer && !finished ? (event) {
+                        if (_activePointer != event.pointer) return;
+                        _activePointer = null;
+                        setState(() => _isDrawing = false);
+                        unawaited(_saveDraft());
+                      } : null,
+                      onPointerCancel: isDrawer && !finished ? (event) {
+                        if (_activePointer != event.pointer) return;
+                        _activePointer = null;
+                        setState(() {
+                          _isDrawing = false;
+                          _draft = const [];
+                        });
+                      } : null,
                       child: CustomPaint(
                         painter: _PictionaryPainter(
                           strokes: strokes,
