@@ -33,7 +33,7 @@ class OdaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const ink = Color(0xFF171329);
     return MaterialApp(
-      title: 'ODA',
+      title: 'SAKU',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -63,7 +63,7 @@ const games = <String, String>{
   'Gizli Kimlik': 'undercover',
   'Anlat Bakalım': 'charades',
   'Çiz Bakalım': 'pictionary',
-  'ODA Arena': 'arena',
+  'SAKU Arena': 'arena',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -167,11 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Gizli Kimlik', child: Text('🕵️  Gizli Kimlik')),
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
                   DropdownMenuItem(value: 'Çiz Bakalım', child: Text('🎨  Çiz Bakalım')),
-                  DropdownMenuItem(value: 'ODA Arena', child: Text('🏝️  ODA Arena')),
+                  DropdownMenuItem(value: 'SAKU Arena', child: Text('🏝️  SAKU Arena')),
                 ],
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
-                  if ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'ODA Arena') && _playerLimit > 8) _playerLimit = 8;
+                  if ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'SAKU Arena') && _playerLimit > 8) _playerLimit = 8;
                 }),
               ),
               const SizedBox(height: 12),
@@ -180,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Expanded(child: Text('Oyuncu sınırı')),
                   IconButton(onPressed: _playerLimit > 2 ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
                   Text('$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(onPressed: _playerLimit < ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'ODA Arena') ? 8 : 20) ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  IconButton(onPressed: _playerLimit < ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'SAKU Arena') ? 8 : 20) ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -390,7 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(Icons.groups_rounded, color: Colors.white, size: 27),
                 ),
                 const SizedBox(width: 12),
-                const Text('ODA', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                const Text('SAKU', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2)),
                 const Spacer(),
                 Icon(_online ? Icons.wifi : Icons.wifi_off, color: _online ? const Color(0xFF67D6A3) : Colors.orangeAccent, size: 18),
                 const SizedBox(width: 6),
@@ -447,7 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _GameTile(icon: '🕵️', title: 'Gizli Kimlik', subtitle: 'Aranızdaki gizli kişiyi bul', color: const Color(0xFF315D72), onTap: () { setState(() => _selectedGame = 'Gizli Kimlik'); _createRoom(); }),
             _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
             _GameTile(icon: '🎨', title: 'Çiz Bakalım', subtitle: 'Çiz, tahmin et ve puanları topla', color: const Color(0xFF386B8A), onTap: () { setState(() => _selectedGame = 'Çiz Bakalım'); _createRoom(); }),
-            _GameTile(icon: '🏝️', title: 'ODA Arena', subtitle: 'Herkes kaçsın, son kalan kazansın!', color: const Color(0xFF287C79), onTap: () { setState(() => _selectedGame = 'ODA Arena'); _createRoom(); }),
+            _GameTile(icon: '🏝️', title: 'SAKU Arena', subtitle: 'Herkes kaçsın, son kalan kazansın!', color: const Color(0xFF287C79), onTap: () { setState(() => _selectedGame = 'SAKU Arena'); _createRoom(); }),
             _GameTile(icon: '🎯', title: 'Arena Antrenmanı', subtitle: 'Tek başına gir, hareketleri ve tuzakları dene', color: const Color(0xFF9B633D), onTap: _startArenaPractice),
             const SizedBox(height: 24),
             Center(child: Text('1–20 oyuncu  •  Tarayıcıda oyna', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
@@ -695,7 +695,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                            child: QrImageView(data: 'oda://join?code=$code', size: 116, backgroundColor: Colors.white),
+                            child: QrImageView(data: 'saku://join?code=$code', size: 116, backgroundColor: Colors.white),
                           ),
                         ),
                       ],
@@ -1295,7 +1295,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
   void _onDetect(BarcodeCapture capture) {
     if (_handled) return;
     for (final barcode in capture.barcodes) {
-      final code = extractOdaRoomCode(barcode.rawValue);
+      final code = extractRoomCode(barcode.rawValue);
       if (code != null) {
         _handled = true;
         Navigator.of(context).pop(code);
@@ -1336,7 +1336,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Text(
-                'Arkadaşının telefonundaki ODA QR kodunu çerçevenin içine hizala.',
+                'Arkadaşının telefonundaki SAKU QR kodunu çerçevenin içine hizala.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white),
               ),
