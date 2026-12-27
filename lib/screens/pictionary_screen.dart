@@ -82,7 +82,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool clearSavedDraft = false}) async {
     if (_fetching) return;
     _fetching = true;
     try {
@@ -103,6 +103,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
         _state = value;
         _loading = false;
         _error = null;
+        if (clearSavedDraft) _draft = const [];
       });
       _tick();
     } catch (_) {
@@ -219,7 +220,8 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final draft = _draft;
     final turnNumber = _state?['turn_number'] as int?;
     final userId = _state?['my_user_id'] as String?;
-    setState(() => _draft = const []);
+    // Keep the local preview visible while the stroke is being persisted.
+    // Clear it in the same state update that installs the saved strokes.
     try {
       await OdaBackend.savePictionaryStroke(
         roomId: widget.roomId,
@@ -231,13 +233,13 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       if (_channel != null && turnNumber != null && userId != null) {
         await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
       }
-      await _load();
+      await _load(clearSavedDraft: true);
     } catch (error) {
       if (_channel != null && turnNumber != null && userId != null) {
         await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
       }
       if (!mounted) return;
-      setState(() => _draft = draft);
+      // The draft was never removed, so it remains visible for a retry.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Çizgi kaydedilemedi. Tekrar dene.')),
       );
