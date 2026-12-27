@@ -53,7 +53,8 @@ Gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmış
 - [x] Oyuncu başına 3 can, hasar sonrası 2,5 saniye koruma ve son can bittiğinde eleme
 - [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
 - [x] Web sürümünün GitHub Pages üzerinde yayını
-- [x] SAKU Arena için tek kişilik, üç canlı yerel antrenman modu\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
+- [x] SAKU Arena için tek kişilik, üç canlı yerel antrenman modu
+- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
