@@ -230,6 +230,47 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _startArenaPractice() async {
+    _nameController.text = _playerName;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Arena antrenmanı'),
+        content: TextField(
+          controller: _nameController,
+          autofocus: true,
+          maxLength: 16,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Oyuncu adın',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, _nameController.text.trim()),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Antrenmana gir'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || name == null) return;
+    if (name.trim().isEmpty) {
+      _message('Oyuncu adını yazmalısın.');
+      return;
+    }
+    _playerName = name.trim();
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ArenaScreen.practice(playerName: _playerName),
+    ));
+  }
+
   Future<void> _joinRoom() async {
     _nameController.text = _playerName;
     _codeController.clear();
@@ -407,8 +448,9 @@ class _HomeScreenState extends State<HomeScreen> {
             _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
             _GameTile(icon: '🎨', title: 'Çiz Bakalım', subtitle: 'Çiz, tahmin et ve puanları topla', color: const Color(0xFF386B8A), onTap: () { setState(() => _selectedGame = 'Çiz Bakalım'); _createRoom(); }),
             _GameTile(icon: '🏝️', title: 'ODA Arena', subtitle: 'Herkes kaçsın, son kalan kazansın!', color: const Color(0xFF287C79), onTap: () { setState(() => _selectedGame = 'ODA Arena'); _createRoom(); }),
+            _GameTile(icon: '🎯', title: 'Arena Antrenmanı', subtitle: 'Tek başına gir, hareketleri ve tuzakları dene', color: const Color(0xFF9B633D), onTap: _startArenaPractice),
             const SizedBox(height: 24),
-            Center(child: Text('2–20 oyuncu  •  iOS + Android', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
+            Center(child: Text('1–20 oyuncu  •  Tarayıcıda oyna', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
             if (!_online) ...[
               const SizedBox(height: 12),
               const Text('Sunucu bağlantısı bekleniyor. Supabase bilgileri eklenince gerçek odalar açılacak.', textAlign: TextAlign.center, style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
