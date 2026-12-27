@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -46,7 +45,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   final Set<LogicalKeyboardKey> _keys = {};
   final FocusNode _focusNode = FocusNode();
   final Map<String, DateTime> _nextDamageAt = {};
-  ui.Image? _characterAtlas;
   late final AnimationController _ticker;
   late final RoomPresenceService _presence;
   RealtimeChannel? _channel;
@@ -66,7 +64,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _isHost = widget.isHost;
-    _loadCharacterAtlas();
     _presence = RoomPresenceService(
       roomId: widget.roomId,
       initialIsHost: widget.isHost,
@@ -91,7 +88,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     _ticker.removeListener(_onFrame);
     _ticker.dispose();
     _focusNode.dispose();
-    _characterAtlas?.dispose();
     final channel = _channel;
     if (channel != null) OdaBackend.leaveChannel(channel);
     super.dispose();
@@ -104,22 +100,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
 
   double _safeRadius(double seconds) =>
       0.48 - 0.455 * (seconds / 112).clamp(0.0, 1.0).toDouble();
-
-  Future<void> _loadCharacterAtlas() async {
-    try {
-      final data = await rootBundle.load('assets/arena/characters.webp');
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      if (!mounted) {
-        frame.image.dispose();
-        return;
-      }
-      setState(() => _characterAtlas = frame.image);
-    } catch (_) {
-      // Keep the vector fallback if the sprite atlas cannot be loaded.
-    }
-  }
 
   Future<void> _load() async {
     if (_refreshBusy) return;
@@ -374,7 +354,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               child: AspectRatio(aspectRatio: compact ? 1.18 : 1.42,
                 child: RepaintBoundary(child: CustomPaint(
                   painter: _ArenaPainter(players: _players.values.toList(), startedAt: _startedAt,
-                    seed: _seed, spriteSheet: _characterAtlas, repaint: _ticker),
+                    seed: _seed, repaint: _ticker),
                   child: const SizedBox.expand(),
                 )),
               ),
@@ -507,14 +487,12 @@ class _ArenaPainter extends CustomPainter {
     required this.players,
     required this.startedAt,
     required this.seed,
-    required this.spriteSheet,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
   final List<_ArenaPlayer> players;
   final DateTime? startedAt;
   final int seed;
-  final ui.Image? spriteSheet;
 
   static const int columns = 8, rows = 6;
   static const List<Color> _tileColors = [
@@ -1407,7 +1385,7 @@ class _ArenaPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ArenaPainter old) =>
     old.players != players || old.startedAt != startedAt ||
-    old.seed != seed || old.spriteSheet != spriteSheet;
+    old.seed != seed;
 }
 
 class _ResultPanel extends StatelessWidget {
