@@ -1,4 +1,4 @@
--- Add a first curated batch of 100 Turkish-focused and current general-knowledge questions.
+-- Add a first curated batch of 138 Turkish-focused and current general-knowledge questions.
 -- The next batch will bring the active pool from 350 to 500.
 insert into public.quiz_questions (category,question,options,correct_index,explanation,is_active)
 values
