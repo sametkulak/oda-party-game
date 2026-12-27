@@ -142,11 +142,4 @@ values
 ('Güncel Bilgi','2025 Nobel Ekonomi Ödülü''nü kazananlar arasında hangi isim yer almıştır?',["Joel Mokyr","Paul Krugman","Joseph Stiglitz","Esther Duflo"]::jsonb,0,'2025 Ekonomi Nobel''i Joel Mokyr, Philippe Aghion ve Peter Howitt''e verildi.',true)
 on conflict (question) do nothing;
 
-do $$
-declare n integer;
-begin
-  select count(*) into n from public.quiz_questions where is_active = true;
-  if n <> 350 then
-    raise exception 'Expected 350 active quiz questions after batch 1, found %', n;
-  end if;
-end $$;
+-- Active-question total is verified by the final 500-question migration.
