@@ -802,14 +802,6 @@ class _ArenaPainter extends CustomPainter {
     final main = _arenaColors[index];
     final dark = Color.lerp(main, const Color(0xFF171A32), .34)!;
     final light = Color.lerp(main, Colors.white, .48)!;
-    final skin = switch (index) {
-      0 || 7 => const Color(0xFFFFE0C6),
-      1 => const Color(0xFFFFE7F1),
-      2 || 6 => const Color(0xFFD7F2A8),
-      3 => const Color(0xFF243047),
-      4 => const Color(0xFFF4F8FF),
-      _ => const Color(0xFFFFE2C2),
-    };
     final stride = player.moving ? math.sin(t * 16 + index) : 0.0;
     final squash = player.jumping ? 1.10 : (player.moving ? 1.0 + stride.abs() * .025 : 1.0);
     final stretch = player.jumping ? .91 : (player.moving ? 1.0 - stride.abs() * .025 : 1.0);
