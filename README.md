@@ -85,6 +85,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0032_pictionary_expand_to_200_words.sql`
    - `supabase/migrations/0033_arena_survival_game.sql`
    - `supabase/migrations/0034_arena_shared_hazard_seed.sql`
+   - `supabase/migrations/0035_arena_disconnect_handling.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
