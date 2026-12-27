@@ -230,6 +230,21 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     return _dangerCells((seconds ~/ 12).toInt()).contains(row * _columns + col);
   }
 
+  bool _onRotatingHazard(_ArenaPlayer p, double seconds) {
+    if (p.jumping) return false;
+    final aspect = _arenaAspectRatio;
+    final dx = (p.x - .51) * (aspect >= 1 ? aspect : 1.0);
+    final dy = (p.y - .34) * (aspect >= 1 ? 1.0 : 1.0 / aspect);
+    final angle = seconds * 1.12;
+    final along = dx * math.cos(angle) + dy * math.sin(angle);
+    final across = -dx * math.sin(angle) + dy * math.cos(angle);
+    const beamHalfLength = .24;
+    const heroRadius = .052;
+    const beamHalfWidth = .009;
+    return along.abs() <= beamHalfLength + heroRadius &&
+        across.abs() <= beamHalfWidth + heroRadius;
+  }
+
   void _checkEliminations() {
     final seconds = _elapsed, radius = _safeRadius(_elapsed);
     for (final p in _players.values) {
@@ -245,6 +260,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         _eliminate(p, 'Güvenli alanın dışında kaldı');
       } else if (_onDangerTile(p, seconds) && _damageReady(p.id)) {
         _eliminate(p, 'Zemin çöktü');
+      } else if (_onRotatingHazard(p, seconds) && _damageReady(p.id)) {
+        _eliminate(p, 'Dönen engel çarptı');
       }
     }
   }
