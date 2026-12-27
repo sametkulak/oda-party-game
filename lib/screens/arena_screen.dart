@@ -19,9 +19,9 @@ const _arenaColors = <Color>[
 class ArenaScreen extends StatefulWidget {
   const ArenaScreen({super.key, required this.roomId, required this.isHost})
       : practice = false,
-        practiceName = 'Oyuncu';
+        playerName = 'Oyuncu';
 
-  const ArenaScreen.practice({super.key, required this.practiceName})
+  const ArenaScreen.practice({super.key, required this.playerName})
       : roomId = null,
         isHost = true,
         practice = true;
@@ -29,7 +29,7 @@ class ArenaScreen extends StatefulWidget {
   final String? roomId;
   final bool isHost;
   final bool practice;
-  final String practiceName;
+  final String playerName;
 
   @override
   State<ArenaScreen> createState() => _ArenaScreenState();
@@ -182,7 +182,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         ..clear()
         ..[_practicePlayerId] = _ArenaPlayer(
           _practicePlayerId,
-          widget.practiceName,
+          widget.playerName,
           .5,
           .76,
           0,
