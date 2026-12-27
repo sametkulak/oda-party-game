@@ -1,13 +1,13 @@
-# ODA
+# SAKU
 
-ODA, masaüstü ve telefon tarayıcılarından aynı internet odasında birlikte oynanabilen web tabanlı parti oyunu platformudur.
+SAKU, masaüstü ve telefon tarayıcılarından aynı internet odasında birlikte oynanabilen web tabanlı parti oyunu platformudur.
 
 ## Ürün hedefi
-- 2–20 oyuncu
+- 1–20 oyuncu (Arena Antrenmanı tek kişilik)
 - Oda kodu ve QR ile katılım
 - Masaüstü ve mobil tarayıcılarda ortak web oyun deneyimi
-- Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım, ODA Arena
-- ODA Arena: 2–8 oyunculu, gerçek zamanlı 2D hayatta kalma arenası
+- Oyunlar: Hızlı Quiz, Gizli Kimlik, Anlat Bakalım, Çiz Bakalım, SAKU Arena
+- SAKU Arena: 2–8 oyunculu, gerçek zamanlı 2D hayatta kalma arenası
 
 ## Teknoloji
 - Flutter / Dart
@@ -17,7 +17,7 @@ ODA, masaüstü ve telefon tarayıcılarından aynı internet odasında birlikte
 
 ## Tarayıcı sürümü
 
-ODA yalnızca Flutter Web olarak yayınlanır. Masaüstü tarayıcılarında ve telefonların Safari/Chrome tarayıcılarında çalışır; Android APK veya iOS uygulaması üretilmez. `main` dalındaki web değişiklikleri GitHub Actions tarafından derlenip GitHub Pages'e yayınlanır.
+SAKU yalnızca Flutter Web olarak yayınlanır. Masaüstü tarayıcılarında ve telefonların Safari/Chrome tarayıcılarında çalışır; Android APK veya iOS uygulaması üretilmez. `main` dalındaki web değişiklikleri GitHub Actions tarafından derlenip GitHub Pages'e yayınlanır.
 
 Yayın adresi: https://sametkulak.github.io/oda-party-game/
 
@@ -49,10 +49,11 @@ Gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmış
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
 - [x] Çiz Bakalım: 2–8 oyunculu gerçek zamanlı çizim/tahmin oyunu ve 200 kelimelik havuz
-- [x] ODA Arena: 2–8 oyunculu, sekiz farklı parlak 3D-stil karakter, hacimli platform çizimleri, animasyonlu dönen engel, meşaleler ve şelaleler; joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
+- [x] SAKU Arena: 2–8 oyunculu, sekiz farklı parlak 3D-stil karakter, hacimli platform çizimleri, animasyonlu dönen engel, meşaleler ve şelaleler; joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
 - [x] Oyuncu başına 3 can, hasar sonrası 2,5 saniye koruma ve son can bittiğinde eleme
 - [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
-- [x] Web sürümünün GitHub Pages üzerinde yayını\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
+- [x] Web sürümünün GitHub Pages üzerinde yayını
+- [x] SAKU Arena için tek kişilik, üç canlı yerel antrenman modu\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
 
 Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Gerçek odalar için aşağıdaki sunucu kurulumu tamamlanmalıdır.
