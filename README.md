@@ -49,7 +49,7 @@ Gerçek odalar ve çok oyunculu oyun için Supabase migration'ları uygulanmış
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
 - [x] Çiz Bakalım: 2–8 oyunculu gerçek zamanlı çizim/tahmin oyunu ve 200 kelimelik havuz
-- [x] ODA Arena: 2–8 oyunculu, 3D karakter sprite'ları ve detaylı animasyonlu arena, joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
+- [x] ODA Arena: 2–8 oyunculu, sekiz farklı parlak 3D-stil karakter, hacimli platform çizimleri, animasyonlu dönen engel, meşaleler ve şelaleler; joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
 - [x] Oyuncu başına 3 can, hasar sonrası 2,5 saniye koruma ve son can bittiğinde eleme
 - [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
 - [x] Web sürümünün GitHub Pages üzerinde yayını\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
