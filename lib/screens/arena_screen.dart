@@ -503,13 +503,24 @@ class _JumpButton extends StatelessWidget {
 }
 
 class _ArenaPainter extends CustomPainter {
-  _ArenaPainter({required this.players, required this.startedAt, required this.seed,
-    required this.spriteSheet, required Listenable repaint}) : super(repaint: repaint);
+  _ArenaPainter({
+    required this.players,
+    required this.startedAt,
+    required this.seed,
+    required this.spriteSheet,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
+
   final List<_ArenaPlayer> players;
   final DateTime? startedAt;
   final int seed;
   final ui.Image? spriteSheet;
+
   static const int columns = 8, rows = 6;
+  static const List<Color> _tileColors = [
+    Color(0xFF4DBB9B), Color(0xFF3CA98E), Color(0xFF56C5A3),
+    Color(0xFF379B83), Color(0xFF48B294), Color(0xFF42A78C),
+  ];
 
   double get elapsed => startedAt == null ? 0 :
       math.max(0, DateTime.now().difference(startedAt!).inMilliseconds / 1000).toDouble();
@@ -517,58 +528,214 @@ class _ArenaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
-    canvas.drawRect(bounds, Paint()..shader = const LinearGradient(
-      colors: [Color(0xFF162F52), Color(0xFF10213C), Color(0xFF201B3A)],
-      begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(bounds));
-    final random = math.Random(seed);
-    for (var i = 0; i < 34; i++) {
-      canvas.drawCircle(Offset(random.nextDouble() * size.width, random.nextDouble() * size.height),
-        1 + random.nextDouble() * 2, Paint()..color = Colors.white.withValues(alpha: .08));
-    }
+    final t = elapsed;
+    _drawBackdrop(canvas, size, t);
 
-    final arena = Rect.fromLTWH(size.width * .065, size.height * .055, size.width * .87, size.height * .89);
-    canvas.drawRRect(RRect.fromRectAndRadius(arena.shift(const Offset(0, 9)), const Radius.circular(24)),
-      Paint()..color = const Color(0x99000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
-    canvas.drawRRect(RRect.fromRectAndRadius(arena, const Radius.circular(24)), Paint()..color = const Color(0xFF193F51));
+    final arena = Rect.fromLTWH(
+      size.width * .045, size.height * .045, size.width * .91, size.height * .91,
+    );
+    final outer = RRect.fromRectAndRadius(arena, const Radius.circular(27));
+    canvas.drawRRect(outer.shift(const Offset(0, 12)),
+      Paint()..color = const Color(0xAA050D20)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
+    canvas.drawRRect(outer.shift(const Offset(0, 8)),
+      Paint()..shader = const LinearGradient(
+        colors: [Color(0xFF263A5E), Color(0xFF101A32)],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      ).createShader(arena));
+    canvas.drawRRect(outer,
+      Paint()..shader = const LinearGradient(
+        colors: [Color(0xFF95E0CE), Color(0xFF3E8C88), Color(0xFF245A67)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+      ).createShader(arena));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(arena.deflate(5), const Radius.circular(23)),
+      Paint()..color = const Color(0xFF183D50),
+    );
 
-    const gap = 4.0;
-    final tileW = (arena.width - gap * (columns + 1)) / columns;
-    final tileH = (arena.height - gap * (rows + 1)) / rows;
-    final t = elapsed, cycle = t % 12, stage = (t ~/ 12).toInt();
+    const gap = 4.5;
+    final board = arena.deflate(9);
+    final tileW = (board.width - gap * (columns + 1)) / columns;
+    final tileH = (board.height - gap * (rows + 1)) / rows;
+    final cycle = t % 12;
+    final stage = (t ~/ 12).toInt();
     final danger = _dangerCells(stage);
+
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < columns; col++) {
         final index = row * columns + col;
-        final rect = Rect.fromLTWH(arena.left + gap + col * (tileW + gap),
-          arena.top + gap + row * (tileH + gap), tileW, tileH);
-        final isDanger = danger.contains(index);
-        final warning = cycle >= 7 && cycle < 9, active = cycle >= 9;
-        final color = isDanger && (warning || active)
-          ? (active ? const Color(0xFFB94345) : const Color(0xFF9B5B3D))
-          : ((row + col).isEven ? const Color(0xFF3C9B83) : const Color(0xFF368A7A));
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(5)), Paint()..color = color);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(2), const Radius.circular(4)),
-          Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withValues(alpha: .09));
-        if (isDanger && warning && (t * 5).floor().isEven) {
-          canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(5)),
-            Paint()..color = const Color(0xAAFFD166)..style = PaintingStyle.stroke..strokeWidth = 3);
-        } else if (isDanger && active) {
-          _drawCross(canvas, rect.center, math.min(tileW, tileH).toDouble() * .24);
-        }
+        final rect = Rect.fromLTWH(
+          board.left + gap + col * (tileW + gap),
+          board.top + gap + row * (tileH + gap),
+          tileW, tileH,
+        );
+        _drawTile(canvas, rect, row, col, danger.contains(index), cycle, t);
       }
     }
 
-    final safeRadius = (.48 - .455 * (t / 112).clamp(0.0, 1.0).toDouble()) *
-      math.min(arena.width, arena.height).toDouble();
-    canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFF9EF3DB).withValues(alpha: .075));
-    canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFFB9FFE9).withValues(alpha: .9)
-      ..style = PaintingStyle.stroke..strokeWidth = 2.3);
-    canvas.drawCircle(arena.center, safeRadius + 4, Paint()..color = const Color(0xFF6DE0C1).withValues(alpha: .18)
-      ..style = PaintingStyle.stroke..strokeWidth = 5);
-
+    _drawBoardTrim(canvas, arena, t);
+    _drawSafeZone(canvas, arena, t);
     for (final player in players) {
-      _drawPlayer(canvas, arena, player, t, spriteSheet);
+      _drawPlayer(canvas, arena, player, t);
     }
+    _drawCornerDecor(canvas, arena, t);
+  }
+
+  void _drawBackdrop(Canvas canvas, Size size, double t) {
+    final bounds = Offset.zero & size;
+    canvas.drawRect(bounds, Paint()..shader = const LinearGradient(
+      colors: [Color(0xFF101C37), Color(0xFF182A49), Color(0xFF1B1838)],
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+    ).createShader(bounds));
+
+    final random = math.Random(seed ^ 0x51A7);
+    for (var i = 0; i < 54; i++) {
+      final x = random.nextDouble() * size.width;
+      final y = random.nextDouble() * size.height;
+      final phase = (t * (0.7 + random.nextDouble()) + i) % math.pi;
+      final alpha = .06 + math.sin(phase).abs() * .12;
+      canvas.drawCircle(Offset(x, y), 1 + random.nextDouble() * 1.7,
+        Paint()..color = const Color(0xFFBCEBFF).withValues(alpha: alpha));
+    }
+
+    for (var i = 0; i < 5; i++) {
+      final x = size.width * (.08 + i * .21);
+      final y = size.height * (i.isEven ? .88 : .12);
+      final pulse = 1 + math.sin(t * 1.5 + i) * .12;
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, y), width: 34 * pulse, height: 8 * pulse),
+        Paint()..color = const Color(0xFF3BAFA8).withValues(alpha: .13),
+      );
+    }
+  }
+
+  void _drawTile(Canvas canvas, Rect rect, int row, int col,
+      bool isDanger, double cycle, double t) {
+    final warning = isDanger && cycle >= 6.8 && cycle < 9;
+    final active = isDanger && cycle >= 9;
+    final base = _tileColors[(row * 3 + col * 2) % _tileColors.length];
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.shift(const Offset(0, 3)), const Radius.circular(8)),
+      Paint()..color = const Color(0x66081924),
+    );
+
+    final Gradient fill = active
+      ? const LinearGradient(colors: [Color(0xFF7D263C), Color(0xFFD04C48), Color(0xFF812B42)])
+      : warning
+        ? const LinearGradient(colors: [Color(0xFF987044), Color(0xFFDBA24B), Color(0xFF87503D)])
+        : LinearGradient(
+            colors: [Color.lerp(base, Colors.white, .20)!, base, Color.lerp(base, Colors.black, .16)!],
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+          );
+
+    final rounded = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+    canvas.drawRRect(rounded, Paint()..shader = fill.createShader(rect));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(2), const Radius.circular(6)),
+      Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: active ? .10 : .19),
+    );
+
+    final bevel = Paint()..color = Colors.white.withValues(alpha: .13)..strokeWidth = 1;
+    canvas.drawLine(rect.topLeft + const Offset(7, 4), rect.topRight + const Offset(-7, 4), bevel);
+    final stud = Paint()..color = const Color(0xFFCBF6DB).withValues(alpha: .34);
+    canvas.drawCircle(rect.topLeft + const Offset(6, 6), 1.35, stud);
+    canvas.drawCircle(rect.topRight + const Offset(-6, 6), 1.35, stud);
+
+    if (!warning && !active && (row + col) % 3 == 0) {
+      final center = rect.center;
+      final rune = Paint()..color = const Color(0xFFA9F1DC).withValues(alpha: .11)
+        ..style = PaintingStyle.stroke..strokeWidth = 1;
+      canvas.drawCircle(center, math.min(rect.width, rect.height) * .16, rune);
+      canvas.drawLine(center + const Offset(-4, 0), center + const Offset(4, 0), rune);
+      canvas.drawLine(center + const Offset(0, -4), center + const Offset(0, 4), rune);
+    }
+
+    if (warning) {
+      final pulse = .35 + (math.sin(t * 13).abs() * .55);
+      canvas.drawRRect(rounded,
+        Paint()..color = const Color(0xFFFFE27A).withValues(alpha: pulse)
+          ..style = PaintingStyle.stroke..strokeWidth = 3.0);
+      _drawWarningTriangle(canvas, rect.center, math.min(rect.width, rect.height) * .17);
+    } else if (active) {
+      canvas.drawRRect(rounded, Paint()
+        ..color = const Color(0xFFFF653E).withValues(alpha: .24)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+      _drawCrackedTile(canvas, rect, t);
+    }
+  }
+
+  void _drawWarningTriangle(Canvas canvas, Offset center, double size) {
+    final path = Path()
+      ..moveTo(center.dx, center.dy - size)
+      ..lineTo(center.dx + size * .9, center.dy + size * .7)
+      ..lineTo(center.dx - size * .9, center.dy + size * .7)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFD76A));
+    final text = TextPainter(
+      text: const TextSpan(text: '!', style: TextStyle(
+        color: Color(0xFF6C3926), fontSize: 11, fontWeight: FontWeight.w900,
+      )),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, center - Offset(text.width / 2, text.height / 2 + 1));
+  }
+
+  void _drawCrackedTile(Canvas canvas, Rect rect, double t) {
+    final center = rect.center;
+    final crack = Paint()
+      ..color = const Color(0xFFFFD18A).withValues(alpha: .95)
+      ..strokeWidth = 2.2..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    final hot = Paint()
+      ..color = const Color(0xFFFF8A3D).withValues(alpha: .7)
+      ..strokeWidth = 5
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final points = [
+      center + Offset(-rect.width * .38, -rect.height * .42),
+      center + Offset(-rect.width * .10, -rect.height * .08),
+      center + Offset(rect.width * .05, rect.height * .08),
+      center + Offset(rect.width * .36, rect.height * .40),
+    ];
+    for (var i = 0; i < points.length - 1; i++) {
+      canvas.drawLine(points[i], points[i + 1], hot);
+      canvas.drawLine(points[i], points[i + 1], crack);
+    }
+    canvas.drawCircle(center, 3 + math.sin(t * 10).abs() * 2,
+      Paint()..color = const Color(0xFFFFB34E));
+  }
+
+  void _drawBoardTrim(Canvas canvas, Rect arena, double t) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(arena.deflate(3), const Radius.circular(23)),
+      Paint()..color = const Color(0xFFBCEBDD).withValues(alpha: .22)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.8,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(arena.deflate(1), const Radius.circular(25)),
+      Paint()..color = const Color(0xFF6BE1C3).withValues(alpha: .18 + math.sin(t * 2).abs() * .08)
+        ..style = PaintingStyle.stroke..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+  }
+
+  void _drawSafeZone(Canvas canvas, Rect arena, double seconds) {
+    final radius = (.48 - .455 * (seconds / 112).clamp(0.0, 1.0).toDouble()) *
+        math.min(arena.width, arena.height).toDouble();
+    final center = arena.center;
+    final pulse = .82 + math.sin(seconds * 3.2) * .10;
+    canvas.drawCircle(center, radius,
+      Paint()..color = const Color(0xFF63E6C7).withValues(alpha: .09));
+    canvas.drawCircle(center, radius + 5,
+      Paint()..color = const Color(0xFF6FE8CE).withValues(alpha: .12)
+        ..style = PaintingStyle.stroke..strokeWidth = 8
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    canvas.drawCircle(center, radius,
+      Paint()..color = const Color(0xFFC5FFF1).withValues(alpha: pulse)
+        ..style = PaintingStyle.stroke..strokeWidth = 2.6);
+    canvas.drawCircle(center, radius - 4,
+      Paint()..color = const Color(0xFF84F4D5).withValues(alpha: .35)
+        ..style = PaintingStyle.stroke..strokeWidth = .9);
   }
 
   Set<int> _dangerCells(int stage) {
@@ -578,51 +745,136 @@ class _ArenaPainter extends CustomPainter {
     return result;
   }
 
-  void _drawCross(Canvas canvas, Offset center, double r) {
-    final p = Paint()..color = const Color(0xFFFFD166)..strokeWidth = 2.5..strokeCap = StrokeCap.round;
-    canvas.drawLine(center + Offset(-r, -r), center + Offset(r, r), p);
-    canvas.drawLine(center + Offset(r, -r), center + Offset(-r, r), p);
+  void _drawPlayer(Canvas canvas, Rect arena, _ArenaPlayer player, double t) {
+    final point = Offset(
+      arena.left + player.x * arena.width,
+      arena.top + player.y * arena.height,
+    );
+    final bob = player.jumping
+        ? -math.sin(t * 12 + player.colorIndex) * 8 - 12
+        : (player.moving ? math.sin(t * 15 + player.colorIndex) * 3.5 : math.sin(t * 4 + player.colorIndex) * 1.5);
+    final radius = math.min(arena.width / 24, arena.height / 16).toDouble();
+    final shadowWidth = radius * (player.jumping ? 1.4 : 2.15);
+    canvas.drawOval(
+      Rect.fromCenter(center: point + Offset(0, radius * 1.15),
+        width: shadowWidth, height: radius * .48),
+      Paint()..color = Colors.black.withValues(alpha: player.jumping ? .19 : .35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+
+    if (player.moving && !player.jumping) {
+      final dust = Paint()..color = const Color(0xFFCFFFEF).withValues(alpha: .32);
+      canvas.drawCircle(point + Offset(-player.facingX * radius * .9, radius * .45), 2.1, dust);
+      canvas.drawCircle(point + Offset(-player.facingX * radius * 1.2, radius * .7), 1.2, dust);
+    }
+
+    final center = point + Offset(0, bob - radius * .28);
+    final atlas = spriteSheet;
+    if (atlas != null) {
+      final spriteIndex = player.colorIndex % 8;
+      final source = Rect.fromLTWH(
+        (spriteIndex % 4) * 64.0, (spriteIndex ~/ 4) * 64.0, 64, 64,
+      );
+      final destination = Rect.fromCenter(
+        center: center,
+        width: radius * 2.95,
+        height: radius * (player.jumping ? 3.55 : 3.2),
+      );
+      canvas.drawImageRect(atlas, source, destination,
+        Paint()..filterQuality = FilterQuality.medium);
+    } else {
+      _drawFallbackPlayer(canvas, center, radius, player);
+    }
+
+    if (player.damagedAt != null) {
+      final flashAge = DateTime.now().difference(player.damagedAt!).inMilliseconds;
+      if (flashAge >= 0 && flashAge < 520) {
+        final alpha = (1 - flashAge / 520).clamp(0.0, 1.0).toDouble();
+        canvas.drawCircle(point, radius * (1.5 + flashAge / 520),
+          Paint()..color = const Color(0xFFFF596B).withValues(alpha: alpha * .55)
+            ..style = PaintingStyle.stroke..strokeWidth = 3);
+      }
+    }
+
+    _drawNameTag(canvas, player.eliminated ? 'ELENDİ' : player.name,
+      point + Offset(0, radius * 1.45 + bob),
+      player.eliminated ? const Color(0xFFFFA1A8) : Colors.white);
+    _drawLifePips(canvas, point + Offset(0, radius * 1.88 + bob), player.lives);
+
+    if (player.eliminated) {
+      canvas.drawCircle(point, radius * 1.55, Paint()..color = const Color(0x99091322));
+      final cross = Paint()..color = const Color(0xFFFF6579)
+        ..strokeWidth = 3.0..strokeCap = StrokeCap.round;
+      canvas.drawLine(point + Offset(-radius * .48, -radius * .48),
+        point + Offset(radius * .48, radius * .48), cross);
+      canvas.drawLine(point + Offset(radius * .48, -radius * .48),
+        point + Offset(-radius * .48, radius * .48), cross);
+    }
   }
 
-  void _drawPlayer(Canvas canvas, Rect arena, _ArenaPlayer player, double t, ui.Image? atlas) {
-    final point = Offset(arena.left + player.x * arena.width, arena.top + player.y * arena.height);
-    final bob = player.jumping ? -math.sin(t * 12 + player.colorIndex) * 7 - 8 :
-      math.sin(t * 8 + player.colorIndex) * 2;
-    final radius = math.min(arena.width / 24, arena.height / 16).toDouble();
+  void _drawFallbackPlayer(Canvas canvas, Offset center, double radius, _ArenaPlayer player) {
     final color = _arenaColors[player.colorIndex % _arenaColors.length];
-    canvas.drawOval(Rect.fromCenter(center: point + Offset(0, radius * .9 + (player.jumping ? 7 : 2)),
-      width: radius * 2.1, height: radius * .55), Paint()..color = Colors.black.withValues(alpha: .28));
-    final center = point + Offset(0, bob);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center + Offset(0, radius * .45),
-      width: radius * 1.65, height: radius * 1.45), Radius.circular(radius * .65)), Paint()..color = color);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center + Offset(0, radius * .45),
+          width: radius * 1.65, height: radius * 1.45),
+        Radius.circular(radius * .65),
+      ),
+      Paint()..color = color,
+    );
     canvas.drawCircle(center - Offset(0, radius * .35), radius * .72,
       Paint()..color = Color.lerp(color, Colors.white, .28)!);
     final eyes = Paint()..color = const Color(0xFF20243A);
     canvas.drawCircle(center + Offset(-radius * .25, -radius * .43), radius * .085, eyes);
     canvas.drawCircle(center + Offset(radius * .25, -radius * .43), radius * .085, eyes);
-    canvas.drawArc(Rect.fromCenter(center: center - Offset(0, radius * .2),
-      width: radius * .36, height: radius * .24), .15, math.pi - .3, false,
-      Paint()..color = const Color(0xFF20243A)..style = PaintingStyle.stroke..strokeWidth = 1.5);
-    _label(canvas, player.eliminated ? '✕ ${player.name}' : player.name,
-      point + Offset(0, radius * 1.6 + bob), player.eliminated ? const Color(0xFFFF9B9B) : Colors.white);
-    if (player.eliminated) {
-      canvas.drawCircle(point, radius * 1.5, Paint()..color = const Color(0x990E1424));
+  }
+
+  void _drawNameTag(Canvas canvas, String value, Offset center, Color color) {
+    final painter = TextPainter(
+      text: TextSpan(text: value.length > 12 ? '${value.substring(0, 11)}…' : value,
+        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900)),
+      textDirection: TextDirection.ltr, maxLines: 1,
+    )..layout(maxWidth: 82);
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center + Offset(0, 1), width: painter.width + 13, height: 15),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(pill, Paint()..color = const Color(0xCC101D31));
+    canvas.drawRRect(pill, Paint()..color = color.withValues(alpha: .38)
+      ..style = PaintingStyle.stroke..strokeWidth = .8);
+    painter.paint(canvas, center - Offset(painter.width / 2, painter.height / 2));
+  }
+
+  void _drawLifePips(Canvas canvas, Offset center, int lives) {
+    for (var i = 0; i < 3; i++) {
+      final active = i < lives;
+      final point = center + Offset((i - 1) * 7.2, 0);
+      canvas.drawCircle(point, 2.7,
+        Paint()..color = active ? const Color(0xFFFF7188) : const Color(0xFF657085));
+      canvas.drawCircle(point, 1.0,
+        Paint()..color = active ? const Color(0xFFFFD0D8) : Colors.white24);
     }
   }
 
-  void _label(Canvas canvas, String value, Offset center, Color color) {
-    final painter = TextPainter(
-      text: TextSpan(text: value.length > 12 ? '${value.substring(0, 11)}…' : value,
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900,
-          shadows: const [Shadow(color: Colors.black87, blurRadius: 4, offset: Offset(0, 1))])),
-      textDirection: TextDirection.ltr, maxLines: 1,
-    )..layout(maxWidth: 78);
-    painter.paint(canvas, center - Offset(painter.width / 2, 0));
+  void _drawCornerDecor(Canvas canvas, Rect arena, double t) {
+    final points = [
+      arena.topLeft + const Offset(16, 14),
+      arena.topRight + const Offset(-16, 14),
+      arena.bottomLeft + const Offset(16, -14),
+      arena.bottomRight + const Offset(-16, -14),
+    ];
+    for (final point in points) {
+      canvas.drawCircle(point, 3.2, Paint()..color = const Color(0xFFFFD98B).withValues(alpha: .75));
+      canvas.drawCircle(point, 6 + math.sin(t * 3).abs() * 1.2,
+        Paint()..color = const Color(0xFFFFD98B).withValues(alpha: .13)
+          ..style = PaintingStyle.stroke..strokeWidth = 1.4);
+    }
   }
 
   @override
   bool shouldRepaint(covariant _ArenaPainter old) =>
-    old.players != players || old.startedAt != startedAt || old.seed != seed || old.spriteSheet != spriteSheet;
+    old.players != players || old.startedAt != startedAt ||
+    old.seed != seed || old.spriteSheet != spriteSheet;
 }
 
 class _ResultPanel extends StatelessWidget {
