@@ -31,11 +31,31 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Generate web platform
-        run: flutter create --platforms=web .
+      - name: Generate web platform and set SAKU branding
+        run: |
+          flutter create --platforms=web .
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import re
+
+          index = Path("web/index.html")
+          if index.exists():
+              html = index.read_text()
+              html = re.sub(r"<title>.*?</title>", "<title>SAKU</title>", html, count=1, flags=re.S)
+              index.write_text(html)
+
+          manifest = Path("web/manifest.json")
+          if manifest.exists():
+              data = json.loads(manifest.read_text())
+              data["name"] = "SAKU"
+              data["short_name"] = "SAKU"
+              data["description"] = "Tarayıcıda oynanan çok oyunculu parti oyunları"
+              manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n")
+          PY
       - name: Install packages
         run: flutter pub get
-      - name: Build ODA web app
+      - name: Build SAKU web app
         run: |
           flutter build web --release \
             --base-href "/oda-party-game/" \
