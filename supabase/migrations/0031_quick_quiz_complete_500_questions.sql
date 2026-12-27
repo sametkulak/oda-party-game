@@ -3,7 +3,7 @@ insert into public.quiz_questions (category, question, options, correct_index, e
 values
 ('Türkiye','Göbeklitepe arkeolojik alanı hangi ilimizdedir?','["Gaziantep","Şanlıurfa","Mardin","Diyarbakır"]'::jsonb,1,'Göbeklitepe, Şanlıurfa kent merkezinin kuzeydoğusunda yer alır.',true),
 ('Türkiye','Çatalhöyük Neolitik kenti hangi ilimizin sınırları içindedir?','["Konya","Aksaray","Niğde","Karaman"]'::jsonb,0,'Çatalhöyük, Konya''nın Çumra ilçesi yakınındadır.',true),
-('Türkiye','Türkiye''nin ilk millî parkı hangisidir?','["Uludağ Millî Parkı","Yozgat Çamlığı Millî Parkı","Soğuksu Millî Parkı","Kuş Cenneti Millî Parkı"]'::jsonb,1,'Yozgat Çamlığı, 1958 yılında Türkiye''nin ilk millî parkı ilan edilmiştir.',true),
+('Türkiye','Aizanoi Antik Kenti hangi ilimizde bulunur?','["Eskişehir","Kütahya","Uşak","Afyonkarahisar"]'::jsonb,1,'Aizanoi Antik Kenti, Kütahya''nın Çavdarhisar ilçesindedir.',true),
 ('Tarih','Türk Dil Kurumu hangi yıl kurulmuştur?','["1923","1928","1932","1938"]'::jsonb,2,'Türk Dili Tetkik Cemiyeti adıyla 12 Temmuz 1932''de kurulmuştur.',true),
 ('Edebiyat & Sanat','Mimar Sinan''ın “kalfalık eserim” dediği yapı hangisidir?','["Selimiye Camii","Süleymaniye Camii","Şehzade Camii","Rüstem Paşa Camii"]'::jsonb,1,'Mimar Sinan Süleymaniye Camii''ni kalfalık, Selimiye Camii''ni ustalık eseri olarak tanımlar.',true),
 ('Edebiyat & Sanat','Geleneksel ebru sanatında desenler hangi yüzey üzerinde oluşturulur?','["Kumaş","Su yüzeyi","Cam","Ahşap"]'::jsonb,1,'Ebru sanatında boyalar su yüzeyinde şekillendirilir ve kâğıda aktarılır.',true),
