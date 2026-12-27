@@ -340,6 +340,8 @@ class OdaBackend {
       await client.rpc('start_charades_game', params: {'p_room_id': roomId, 'p_difficulty': charadesDifficulty});
     } else if (gameKey == 'pictionary') {
       await client.rpc('start_pictionary_game', params: {'p_room_id': roomId});
+    } else if (gameKey == 'arena') {
+      await client.rpc('start_arena_game', params: {'p_room_id': roomId});
     } else {
       await client.rpc('start_room', params: {'p_room_id': roomId});
     }
@@ -552,6 +554,93 @@ class OdaBackend {
           schema: 'public',
           table: 'drawing_guesses',
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'room_id', value: roomId),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
+  static Future<Map<String, dynamic>> fetchArenaState(String roomId) async {
+    final result = await client.rpc(
+      'get_arena_state',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<void> eliminateArenaPlayer({
+    required String roomId,
+    required String targetId,
+    required String reason,
+  }) async {
+    await client.rpc('eliminate_arena_player', params: {
+      'p_room_id': roomId,
+      'p_target_id': targetId,
+      'p_reason': reason,
+    });
+  }
+
+  static Future<void> finishArenaGame(String roomId) async {
+    await client.rpc('finish_arena_game', params: {'p_room_id': roomId});
+  }
+
+  static Future<void> broadcastArenaMove({
+    required RealtimeChannel channel,
+    required String userId,
+    required double x,
+    required double y,
+    required bool jumping,
+  }) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'player_move',
+        payload: {
+          'user_id': userId,
+          'x': x,
+          'y': y,
+          'jumping': jumping,
+          'sent_at': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+    } catch (_) {
+      // A lost movement packet is corrected by the next position update.
+    }
+  }
+
+  static RealtimeChannel watchArena(
+    String roomId,
+    void Function() onChanged,
+    void Function(Map<String, dynamic>) onPlayerMove,
+  ) {
+    return client
+        .channel('oda-arena-$roomId')
+        .onBroadcast(
+          event: 'player_move',
+          callback: (payload) => onPlayerMove(
+            Map<String, dynamic>.from(payload['payload'] is Map
+                ? payload['payload'] as Map
+                : payload),
+          ),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'arena_players',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
           callback: (_) => onChanged(),
         )
         .subscribe();
