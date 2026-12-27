@@ -961,7 +961,7 @@ class _ArenaPainter extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset.zero, width: radius * .26, height: radius * .23),
-          Radius.circular(2),
+          const Radius.circular(2),
         ).shift(Offset(0, radius * .79)),
         Paint()..color = const Color(0xFFFFD16B)
           ..style = PaintingStyle.stroke..strokeWidth = 1.4,
