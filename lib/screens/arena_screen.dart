@@ -9,15 +9,28 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/oda_backend.dart';
 import '../services/room_presence.dart';
 
+const _practicePlayerId = 'oda-arena-practice-player';
+
 const _arenaColors = <Color>[
   Color(0xFFFF6B6B), Color(0xFF50C8A8), Color(0xFFFFC857), Color(0xFF6CA6FF),
   Color(0xFFC18CFF), Color(0xFFFF8CC6), Color(0xFF8BD450), Color(0xFFFF995E),
 ];
 
 class ArenaScreen extends StatefulWidget {
-  const ArenaScreen({super.key, required this.roomId, required this.isHost});
-  final String roomId;
+  const ArenaScreen({super.key, required this.roomId, required this.isHost})
+      : practice = false,
+        practiceName = 'Oyuncu';
+
+  const ArenaScreen.practice({super.key, required this.practiceName})
+      : roomId = null,
+        isHost = true,
+        practice = true;
+
+  final String? roomId;
   final bool isHost;
+  final bool practice;
+  final String practiceName;
+
   @override
   State<ArenaScreen> createState() => _ArenaScreenState();
 }
@@ -46,7 +59,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   final FocusNode _focusNode = FocusNode();
   final Map<String, DateTime> _nextDamageAt = {};
   late final AnimationController _ticker;
-  late final RoomPresenceService _presence;
+  RoomPresenceService? _presence;
   RealtimeChannel? _channel;
   Timer? _hudTimer, _refreshTimer;
   String _myId = '', _phase = 'loading';
@@ -63,13 +76,15 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _isHost = widget.isHost;
-    _presence = RoomPresenceService(
-      roomId: widget.roomId,
-      initialIsHost: widget.isHost,
-      onHostChanged: (v) { if (mounted) setState(() => _isHost = v); },
-      onResumed: _load,
-    );
+    _isHost = widget.practice ? true : widget.isHost;
+    if (!widget.practice) {
+      _presence = RoomPresenceService(
+        roomId: widget.roomId!,
+        initialIsHost: widget.isHost,
+        onHostChanged: (v) { if (mounted) setState(() => _isHost = v); },
+        onResumed: _load,
+      );
+    }
     _ticker = AnimationController(vsync: this, duration: const Duration(seconds: 1))
       ..addListener(_onFrame)
       ..repeat();
@@ -77,12 +92,16 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       if (mounted) setState(() => _now = DateTime.now());
       _checkTimeout();
     });
-    _load();
+    if (widget.practice) {
+      _resetPractice(notify: false);
+    } else {
+      _load();
+    }
   }
 
   @override
   void dispose() {
-    _presence.dispose();
+    _presence?.dispose();
     _hudTimer?.cancel();
     _refreshTimer?.cancel();
     _ticker.removeListener(_onFrame);
@@ -102,10 +121,14 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       0.48 - 0.455 * (seconds / 112).clamp(0.0, 1.0).toDouble();
 
   Future<void> _load() async {
+    if (widget.practice) {
+      _resetPractice();
+      return;
+    }
     if (_refreshBusy) return;
     _refreshBusy = true;
     try {
-      final data = await OdaBackend.fetchArenaState(widget.roomId);
+      final data = await OdaBackend.fetchArenaState(widget.roomId!);
       if (!mounted) return;
       final incoming = List<Map<String, dynamic>>.from(data['players'] as List? ?? const []);
       final ids = <String>{};
@@ -140,15 +163,56 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       _winnerId = data['winner_user_id']?.toString();
       _startedAt = DateTime.tryParse(data['started_at']?.toString() ?? '');
       _durationSeconds = (data['duration_seconds'] as num?)?.toInt() ?? 120;
-      _seed = (data['seed'] as num?)?.toInt() ?? (widget.roomId.hashCode & 0x7fffffff);
+      _seed = (data['seed'] as num?)?.toInt() ?? (widget.roomId!.hashCode & 0x7fffffff);
       _loading = false;
       _error = null;
-      _channel ??= OdaBackend.watchArena(widget.roomId, _scheduleRefresh, _onPlayerMove);
+      _channel ??= OdaBackend.watchArena(widget.roomId!, _scheduleRefresh, _onPlayerMove);
       if (mounted) setState(() => _now = DateTime.now());
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'Arena bilgileri alınamadı. Bağlantıyı yenile.'; });
     } finally {
       _refreshBusy = false;
+    }
+  }
+
+  void _resetPractice({bool notify = true}) {
+    void reset() {
+      final now = DateTime.now();
+      _players
+        ..clear()
+        ..[_practicePlayerId] = _ArenaPlayer(
+          _practicePlayerId,
+          widget.practiceName,
+          .5,
+          .76,
+          0,
+          lives: 3,
+        );
+      _eliminating.clear();
+      _nextDamageAt.clear();
+      _keys.clear();
+      _myId = _practicePlayerId;
+      _isHost = true;
+      _phase = 'playing';
+      _winnerId = null;
+      _startedAt = now;
+      _durationSeconds = 86400;
+      _seed = now.microsecondsSinceEpoch & 0x7fffffff;
+      _loading = false;
+      _refreshBusy = false;
+      _finishing = false;
+      _error = null;
+      _joystick = Offset.zero;
+      _now = now;
+      _lastFrameAt = now;
+      _lastMoveSentAt = DateTime.fromMillisecondsSinceEpoch(0);
+      _lastEliminationCheck = DateTime.fromMillisecondsSinceEpoch(0);
+    }
+
+    if (notify && mounted) {
+      setState(reset);
+    } else {
+      reset();
     }
   }
 
@@ -277,9 +341,21 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     if (reason != 'Bağlantısı kesildi') {
       _nextDamageAt[p.id] = DateTime.now().add(const Duration(milliseconds: 2500));
     }
+    if (widget.practice) {
+      p.lives = math.max(0, p.lives - 1).toInt();
+      p.damagedAt = DateTime.now();
+      if (p.lives == 0) {
+        p.eliminated = true;
+        p.reason = reason;
+        _phase = 'results';
+      }
+      _eliminating.remove(p.id);
+      if (mounted) setState(() {});
+      return;
+    }
     try {
       final result = await OdaBackend.eliminateArenaPlayer(
-        roomId: widget.roomId, targetId: p.id, reason: reason,
+        roomId: widget.roomId!, targetId: p.id, reason: reason,
       );
       p.lives = (result['lives_remaining'] as num?)?.toInt() ?? p.lives;
       p.eliminated = result['is_eliminated'] == true;
@@ -293,10 +369,10 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   }
 
   Future<void> _checkTimeout() async {
-    if (!_isHost || _phase != 'playing' || _finishing || _remaining > 0) return;
+    if (widget.practice || !_isHost || _phase != 'playing' || _finishing || _remaining > 0) return;
     _finishing = true;
     try {
-      await OdaBackend.finishArenaGame(widget.roomId);
+      await OdaBackend.finishArenaGame(widget.roomId!);
       await _load();
     } catch (_) { _finishing = false; }
   }
@@ -348,23 +424,37 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     return KeyboardListener(
       focusNode: _focusNode, autofocus: true, onKeyEvent: _handleKey,
       child: Scaffold(
-        appBar: AppBar(title: const Text('🏝️ ODA ARENA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-          actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Yenile')]),
+        appBar: AppBar(
+          title: Text(
+            widget.practice ? '🏝️ ODA ARENA • ANTRENMAN' : '🏝️ ODA ARENA',
+            style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1),
+          ),
+          actions: [
+            IconButton(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              tooltip: widget.practice ? 'Antrenmanı baştan başlat' : 'Yenile',
+            ),
+          ],
+        ),
         body: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxWidth < 520;
           _arenaAspectRatio = (compact ? 1.18 : 1.42) * .87 / .89;
           return Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
-              _HudPill(icon: Icons.timer_rounded, label: finished ? 'TAMAMLANDI' :
-                '${(_remaining ~/ 60).toString().padLeft(2, '0')}:${(_remaining % 60).toString().padLeft(2, '0')}',
-                color: const Color(0xFFFFC857)),
+              _HudPill(
+                icon: widget.practice ? Icons.fitness_center_rounded : Icons.timer_rounded,
+                label: finished ? 'TAMAMLANDI' : widget.practice ? 'ANTRENMAN' :
+                  '${(_remaining ~/ 60).toString().padLeft(2, '0')}:${(_remaining % 60).toString().padLeft(2, '0')}',
+                color: const Color(0xFFFFC857),
+              ),
               const SizedBox(width: 8),
               _HudPill(icon: Icons.groups_rounded, label: '$_alive / ${_players.length}',
                 color: const Color(0xFF68E0B2)),
               const SizedBox(width: 8),
               _LivesPill(lives: own?.lives ?? 3),
               const Spacer(),
-              if (_isHost && !finished) const Text('OYUN YÖNETİCİSİ',
+              if (_isHost && !finished && !widget.practice) const Text('OYUN YÖNETİCİSİ',
                 style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54, fontWeight: FontWeight.bold)),
             ])),
             Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(
@@ -377,13 +467,20 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               ),
             ))),
             if (finished)
-              _ResultPanel(winner: winner,
+              _ResultPanel(
+                winner: winner,
                 survivors: _players.values.where((p) => !p.eliminated).map((p) => p.name).toList(),
+                title: widget.practice ? 'ANTRENMAN TAMAMLANDI' : null,
+                subtitle: widget.practice
+                    ? 'Üç canını da kullandın. Tekrar deneyip daha uzun süre hayatta kal!'
+                    : null,
+                onRetry: widget.practice ? _resetPractice : null,
                 onExit: () async {
                   final navigator = Navigator.of(context);
-                  await OdaBackend.leaveRoom(widget.roomId);
+                  if (!widget.practice) await OdaBackend.leaveRoom(widget.roomId!);
                   if (mounted) navigator.pop();
-                })
+                },
+              )
             else ...[
               Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 2),
                 child: Text(own?.eliminated == true ? 'ELENDİN! Diğer oyuncuların mücadelesini izle.' : _warning,
@@ -1448,28 +1545,71 @@ class _ArenaPainter extends CustomPainter {
 }
 
 class _ResultPanel extends StatelessWidget {
-  const _ResultPanel({required this.winner, required this.survivors, required this.onExit});
+  const _ResultPanel({
+    required this.winner,
+    required this.survivors,
+    required this.onExit,
+    this.title,
+    this.subtitle,
+    this.onRetry,
+  });
+
   final String? winner;
   final List<String> survivors;
   final VoidCallback onExit;
+  final String? title;
+  final String? subtitle;
+  final VoidCallback? onRetry;
+
   @override
   Widget build(BuildContext context) {
     final tied = winner == null && survivors.isNotEmpty;
-    return Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(18, 8, 18, 16),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF3F3474), Color(0xFF25213E)]),
-        borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFFFD166).withValues(alpha: .4))),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF3F3474), Color(0xFF25213E)]),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFFFD166).withValues(alpha: .4)),
+      ),
       child: Column(children: [
         const Text('🏆', style: TextStyle(fontSize: 42)),
-        Text(winner != null ? '$winner KAZANDI!' : tied ? 'BERABERE!' : 'OYUN BİTTİ',
-          textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        Text(
+          title ?? (winner != null ? '$winner KAZANDI!' : tied ? 'BERABERE!' : 'OYUN BİTTİ'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 7),
+          Text(subtitle!, textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, height: 1.35)),
+        ],
         if (tied) ...[
           const SizedBox(height: 6),
           Text('Hayatta kalanlar: ${survivors.join(', ')}', textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white70)),
         ],
         const SizedBox(height: 12),
-        FilledButton.icon(onPressed: onExit, icon: const Icon(Icons.home_rounded), label: const Text('Ana ekrana dön')),
+        if (onRetry != null) ...[
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('Tekrar antrenman yap'),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: onExit,
+            icon: const Icon(Icons.home_rounded),
+            label: const Text('Ana ekrana dön'),
+          ),
+        ),
       ]),
     );
   }
