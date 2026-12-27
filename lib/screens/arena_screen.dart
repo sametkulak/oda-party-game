@@ -609,12 +609,46 @@ class _ArenaPainter extends CustomPainter {
       bool isDanger, double cycle, double t) {
     final warning = isDanger && cycle >= 6.8 && cycle < 9;
     final active = isDanger && cycle >= 9;
+    final collapsed = isDanger && cycle >= 10.05;
     final base = _tileColors[(row * 3 + col * 2) % _tileColors.length];
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect.shift(const Offset(0, 3)), const Radius.circular(8)),
       Paint()..color = const Color(0x66081924),
     );
+
+    if (collapsed) {
+      final hole = RRect.fromRectAndRadius(rect.deflate(2), const Radius.circular(7));
+      canvas.drawRRect(hole, Paint()..shader = const LinearGradient(
+        colors: [Color(0xFF100F22), Color(0xFF28152A), Color(0xFF0B1425)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+      ).createShader(rect));
+      final molten = Rect.fromCenter(
+        center: rect.center + Offset(0, rect.height * .18),
+        width: rect.width * .72, height: rect.height * .34,
+      );
+      canvas.drawOval(molten, Paint()
+        ..color = const Color(0xFFFF6A2F).withValues(alpha: .42)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+      canvas.drawOval(molten, Paint()..shader = const RadialGradient(
+        colors: [Color(0xFFFFE18A), Color(0xFFFF7136), Color(0xFF852C34)],
+      ).createShader(molten));
+      final edge = Paint()..color = const Color(0xFFFFA15A).withValues(alpha: .85)
+        ..strokeWidth = 2..style = PaintingStyle.stroke;
+      canvas.drawRRect(hole, edge);
+      for (var i = 0; i < 4; i++) {
+        final angle = i * math.pi / 2 + row * .4 + col * .3;
+        final start = rect.center + Offset(math.cos(angle), math.sin(angle)) * rect.shortestSide * .27;
+        final finish = rect.center + Offset(math.cos(angle + .22), math.sin(angle + .22)) * rect.shortestSide * .48;
+        canvas.drawLine(start, finish,
+          Paint()..color = const Color(0xFFFFC36C).withValues(alpha: .9)
+            ..strokeWidth = 2.2..strokeCap = StrokeCap.round);
+      }
+      final spark = .6 + math.sin(t * 11 + row + col).abs() * .4;
+      canvas.drawCircle(rect.center, 2.2 + spark,
+        Paint()..color = const Color(0xFFFFE49A).withValues(alpha: spark));
+      return;
+    }
 
     final Gradient fill = active
       ? const LinearGradient(colors: [Color(0xFF7D263C), Color(0xFFD04C48), Color(0xFF812B42)])
@@ -774,6 +808,14 @@ class _ArenaPainter extends CustomPainter {
         canvas.drawCircle(point, radius * (1.5 + flashAge / 520),
           Paint()..color = const Color(0xFFFF596B).withValues(alpha: alpha * .55)
             ..style = PaintingStyle.stroke..strokeWidth = 3);
+        for (var i = 0; i < 8; i++) {
+          final angle = i * math.pi / 4 + flashAge * .004;
+          final distance = radius * (.9 + flashAge / 520 * .8);
+          final spark = point + Offset(math.cos(angle), math.sin(angle)) * distance;
+          canvas.drawCircle(spark, math.max(1.2, radius * .075 * alpha),
+            Paint()..color = (i.isEven ? const Color(0xFFFFD783) : const Color(0xFFFF6875))
+              .withValues(alpha: alpha));
+        }
       }
     }
 
