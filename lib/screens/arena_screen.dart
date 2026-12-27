@@ -768,22 +768,7 @@ class _ArenaPainter extends CustomPainter {
     }
 
     final center = point + Offset(0, bob - radius * .28);
-    final atlas = spriteSheet;
-    if (atlas != null) {
-      final spriteIndex = player.colorIndex % 8;
-      final source = Rect.fromLTWH(
-        (spriteIndex % 4) * 64.0, (spriteIndex ~/ 4) * 64.0, 64, 64,
-      );
-      final destination = Rect.fromCenter(
-        center: center,
-        width: radius * 2.95,
-        height: radius * (player.jumping ? 3.55 : 3.2),
-      );
-      canvas.drawImageRect(atlas, source, destination,
-        Paint()..filterQuality = FilterQuality.medium);
-    } else {
-      _drawFallbackPlayer(canvas, center, radius, player);
-    }
+    _drawFallbackPlayer(canvas, center, radius, player, t);
 
     if (player.damagedAt != null) {
       final flashAge = DateTime.now().difference(player.damagedAt!).inMilliseconds;
@@ -811,21 +796,411 @@ class _ArenaPainter extends CustomPainter {
     }
   }
 
-  void _drawFallbackPlayer(Canvas canvas, Offset center, double radius, _ArenaPlayer player) {
-    final color = _arenaColors[player.colorIndex % _arenaColors.length];
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: center + Offset(0, radius * .45),
-          width: radius * 1.65, height: radius * 1.45),
-        Radius.circular(radius * .65),
-      ),
-      Paint()..color = color,
+  void _drawFallbackPlayer(
+      Canvas canvas, Offset center, double radius, _ArenaPlayer player, double t) {
+    final index = player.colorIndex % 8;
+    final main = _arenaColors[index];
+    final dark = Color.lerp(main, const Color(0xFF171A32), .34)!;
+    final light = Color.lerp(main, Colors.white, .48)!;
+    final skin = switch (index) {
+      0 || 7 => const Color(0xFFFFE0C6),
+      1 => const Color(0xFFFFE7F1),
+      2 || 6 => const Color(0xFFD7F2A8),
+      3 => const Color(0xFF243047),
+      4 => const Color(0xFFF4F8FF),
+      _ => const Color(0xFFFFE2C2),
+    };
+    final stride = player.moving ? math.sin(t * 16 + index) : 0.0;
+    final squash = player.jumping ? 1.10 : (player.moving ? 1.0 + stride.abs() * .025 : 1.0);
+    final stretch = player.jumping ? .91 : (player.moving ? 1.0 - stride.abs() * .025 : 1.0);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(squash, stretch);
+
+    // Feet and legs: layered highlights make the little heroes feel rounded.
+    final footY = radius * 1.08;
+    final footPaint = Paint()
+      ..shader = LinearGradient(
+        colors: [light, main, dark],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      ).createShader(Rect.fromCenter(center: Offset.zero, width: radius * .9, height: radius * .7));
+    for (var side = -1; side <= 1; side += 2) {
+      final swing = player.moving ? stride * side * radius * .13 : 0.0;
+      final legRect = Rect.fromCenter(
+        center: Offset(side * radius * .30 + swing * .35, radius * .78),
+        width: radius * .29, height: radius * .62,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(legRect, Radius.circular(radius * .14)),
+        Paint()..shader = LinearGradient(
+          colors: [light, main, dark],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(legRect),
+      );
+      final shoeRect = Rect.fromCenter(
+        center: Offset(side * radius * .34 + swing, footY),
+        width: radius * .74, height: radius * .40,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(shoeRect, Radius.circular(radius * .18)),
+        Paint()..shader = const LinearGradient(
+          colors: [Color(0xFFF9F5FF), Color(0xFFB9C4DB), Color(0xFF59627E)],
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        ).createShader(shoeRect),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(shoeRect.deflate(1.2), Radius.circular(radius * .16)),
+        Paint()..color = Colors.white.withValues(alpha: .55)
+          ..style = PaintingStyle.stroke..strokeWidth = 1,
+      );
+    }
+
+    // Back accessories and ears/wings sit behind the torso.
+    if (index == 5) {
+      final wingPaint = Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFE4A8FF), Color(0xFF8E55D8), Color(0xFF4D2A92)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(Rect.fromCenter(center: Offset.zero, width: radius * 2.8, height: radius * 1.8));
+      final wing = Path()
+        ..moveTo(-radius * .48, radius * .02)
+        ..quadraticBezierTo(-radius * 1.85, -radius * .95, -radius * 1.45, radius * .62)
+        ..quadraticBezierTo(-radius * .95, radius * .88, -radius * .42, radius * .56)
+        ..close();
+      canvas.drawPath(wing, wingPaint);
+      canvas.drawPath(wing, Paint()..color = const Color(0xFFFFD8FF).withValues(alpha: .65)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.2);
+      canvas.save();
+      canvas.scale(-1, 1);
+      canvas.drawPath(wing, wingPaint);
+      canvas.drawPath(wing, Paint()..color = const Color(0xFFFFD8FF).withValues(alpha: .65)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.2);
+      canvas.restore();
+    } else {
+      final backpack = Rect.fromCenter(
+        center: Offset(0, radius * .25), width: radius * 1.85, height: radius * 1.25,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(backpack, Radius.circular(radius * .37)),
+        Paint()..shader = LinearGradient(
+          colors: [Color.lerp(main, Colors.white, .22)!, dark],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(backpack),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(backpack.deflate(radius * .12), Radius.circular(radius * .28)),
+        Paint()..color = Colors.white.withValues(alpha: .18)
+          ..style = PaintingStyle.stroke..strokeWidth = 1,
+      );
+      canvas.drawCircle(Offset(-radius * .58, radius * .18), radius * .12,
+        Paint()..color = const Color(0xFFFFD36B));
+    }
+
+    // Arms with rounded gloves.
+    for (var side = -1; side <= 1; side += 2) {
+      final armRect = Rect.fromCenter(
+        center: Offset(side * radius * .72, radius * .36 + stride * side * radius * .06),
+        width: radius * .44, height: radius * .95,
+      );
+      canvas.save();
+      canvas.translate(armRect.center.dx, armRect.center.dy);
+      canvas.rotate(side * (player.moving ? .22 + stride * .16 : .12));
+      final local = Rect.fromCenter(center: Offset.zero, width: armRect.width, height: armRect.height);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(local, Radius.circular(radius * .22)),
+        Paint()..shader = LinearGradient(
+          colors: [light, main, dark],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(local),
+      );
+      canvas.drawCircle(Offset(0, radius * .43), radius * .18,
+        Paint()..shader = RadialGradient(
+          colors: [Colors.white, light, main],
+          stops: const [0, .35, 1],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius * .2)));
+      canvas.restore();
+    }
+
+    // Torso: bright top rim, deep lower shading and small costume details.
+    final torso = Rect.fromCenter(
+      center: Offset(0, radius * .46), width: radius * 1.36, height: radius * 1.47,
     );
-    canvas.drawCircle(center - Offset(0, radius * .35), radius * .72,
-      Paint()..color = Color.lerp(color, Colors.white, .28)!);
-    final eyes = Paint()..color = const Color(0xFF20243A);
-    canvas.drawCircle(center + Offset(-radius * .25, -radius * .43), radius * .085, eyes);
-    canvas.drawCircle(center + Offset(radius * .25, -radius * .43), radius * .085, eyes);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(torso.shift(Offset(0, radius * .07)), Radius.circular(radius * .43)),
+      Paint()..color = Colors.black.withValues(alpha: .25)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(torso, Radius.circular(radius * .43)),
+      Paint()..shader = const LinearGradient(
+        colors: [Color(0xFFF8FBFF), Color(0xFFD9E0F0), Color(0xFF8792B1)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+      ).createShader(torso),
+    );
+    final jacket = torso.deflate(radius * .10);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(jacket, Radius.circular(radius * .36)),
+      Paint()..shader = LinearGradient(
+        colors: [light, main, dark],
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+      ).createShader(jacket),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(jacket.deflate(1), Radius.circular(radius * .34)),
+      Paint()..color = Colors.white.withValues(alpha: .44)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.1,
+    );
+
+    // A soft belly patch is distinctive for the creature characters.
+    if (index == 2 || index == 4 || index == 5 || index == 6) {
+      final belly = Rect.fromCenter(
+        center: Offset(0, radius * .55), width: radius * .77, height: radius * .89,
+      );
+      canvas.drawOval(belly, Paint()..shader = const LinearGradient(
+        colors: [Color(0xFFFFF5DD), Color(0xFFE6D7BD), Color(0xFFB9A58C)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+      ).createShader(belly));
+      canvas.drawOval(belly.deflate(1), Paint()..color = Colors.white.withValues(alpha: .65)
+        ..style = PaintingStyle.stroke..strokeWidth = 1);
+    } else {
+      final belt = Rect.fromCenter(
+        center: Offset(0, radius * .79), width: radius * 1.18, height: radius * .16,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(belt, Radius.circular(radius * .08)),
+        Paint()..color = const Color(0xFF60402F),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: radius * .26, height: radius * .23),
+          Radius.circular(2),
+        ).shift(Offset(0, radius * .79)),
+        Paint()..color = const Color(0xFFFFD16B)
+          ..style = PaintingStyle.stroke..strokeWidth = 1.4,
+      );
+    }
+
+    // Head and ears: eight different silhouettes rather than recoloured blobs.
+    final headCenter = Offset(0, -radius * .36);
+    final headRadius = radius * .78;
+    if (index == 0 || index == 7) {
+      for (var side = -1; side <= 1; side += 2) {
+        final ear = Path()
+          ..moveTo(side * radius * .40, -radius * .79)
+          ..quadraticBezierTo(side * radius * .90, -radius * 1.62, side * radius * .95, -radius * .63)
+          ..quadraticBezierTo(side * radius * .73, -radius * .27, side * radius * .42, -radius * .20)
+          ..close();
+        canvas.drawPath(ear, Paint()..shader = LinearGradient(
+          colors: [light, main, dark],
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        ).createShader(Rect.fromCenter(center: Offset(side * radius * .65, -radius * .8),
+          width: radius * .7, height: radius * 1.1)));
+        canvas.drawPath(ear, Paint()..color = dark.withValues(alpha: .38)
+          ..style = PaintingStyle.stroke..strokeWidth = 1.1);
+        final inner = Path()
+          ..moveTo(side * radius * .53, -radius * .75)
+          ..quadraticBezierTo(side * radius * .79, -radius * 1.22, side * radius * .82, -radius * .67)
+          ..close();
+        canvas.drawPath(inner, Paint()..color = index == 7
+          ? const Color(0xFFFFC7C2) : const Color(0xFFFFD2C3));
+      }
+    } else if (index == 1) {
+      for (var side = -1; side <= 1; side += 2) {
+        final ear = Rect.fromCenter(
+          center: Offset(side * radius * .45, -radius * 1.16),
+          width: radius * .38, height: radius * 1.22,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(ear, Radius.circular(radius * .2)),
+          Paint()..shader = const LinearGradient(
+            colors: [Color(0xFFFFFAFF), Color(0xFFFF9CCB), Color(0xFFE958A2)],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          ).createShader(ear),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(ear.deflate(radius * .10), Radius.circular(radius * .18)),
+          Paint()..color = const Color(0xFFFFC6E2),
+        );
+      }
+    } else if (index == 5) {
+      for (var side = -1; side <= 1; side += 2) {
+        final horn = Path()
+          ..moveTo(side * radius * .35, -radius * .82)
+          ..quadraticBezierTo(side * radius * .72, -radius * 1.55, side * radius * .83, -radius * .74)
+          ..close();
+        canvas.drawPath(horn, Paint()..shader = const LinearGradient(
+          colors: [Color(0xFFFFE9B0), Color(0xFFD7B2FF), Color(0xFF8451C5)],
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        ).createShader(Rect.fromCenter(center: Offset(side * radius * .62, -radius * 1.05),
+          width: radius * .55, height: radius * .85)));
+      }
+    } else if (index == 6) {
+      for (var i = -2; i <= 2; i++) {
+        final x = i * radius * .27;
+        final spike = Path()
+          ..moveTo(x - radius * .11, -radius * .82)
+          ..lineTo(x, -radius * 1.13)
+          ..lineTo(x + radius * .13, -radius * .80)
+          ..close();
+        canvas.drawPath(spike, Paint()..color = const Color(0xFF2D9F58));
+        canvas.drawPath(spike, Paint()..color = const Color(0xFFB7F18B).withValues(alpha: .7)
+          ..style = PaintingStyle.stroke..strokeWidth = 1);
+      }
+    }
+
+    final head = Rect.fromCircle(center: headCenter, radius: headRadius);
+    final headGradient = switch (index) {
+      0 || 7 => const LinearGradient(colors: [Color(0xFFFFD28A), Color(0xFFE87A38), Color(0xFF9A3C29)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      1 => const LinearGradient(colors: [Color(0xFFFFF9FF), Color(0xFFFFB8D9), Color(0xFFDF5C9A)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      2 || 6 => const LinearGradient(colors: [Color(0xFFE1FF9C), Color(0xFF70D45E), Color(0xFF268A53)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      3 => const LinearGradient(colors: [Color(0xFFFFE56C), Color(0xFFFFB52B), Color(0xFFC96820)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      4 => const LinearGradient(colors: [Color(0xFFF9FCFF), Color(0xFFBDD9F8), Color(0xFF577EBD)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+      _ => const LinearGradient(colors: [Color(0xFFE5C4FF), Color(0xFFAA73E8), Color(0xFF613BAF)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+    };
+    canvas.drawOval(head.shift(Offset(0, radius * .04)),
+      Paint()..color = Colors.black.withValues(alpha: .20)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawOval(head, Paint()..shader = headGradient.createShader(head));
+    canvas.drawOval(head.deflate(1), Paint()..color = Colors.white.withValues(alpha: .45)
+      ..style = PaintingStyle.stroke..strokeWidth = 1);
+
+    // Robot face is a rounded dark glass visor; everyone else has a soft muzzle.
+    if (index == 3) {
+      final visor = Rect.fromCenter(center: headCenter + Offset(0, radius * .05),
+        width: radius * 1.14, height: radius * .69);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(visor, Radius.circular(radius * .24)),
+        Paint()..shader = const LinearGradient(
+          colors: [Color(0xFF18253B), Color(0xFF080F20)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(visor),
+      );
+      final eye = Paint()..color = const Color(0xFF48F0FF)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+      canvas.drawOval(Rect.fromCenter(center: headCenter + Offset(-radius * .25, radius * .04),
+        width: radius * .20, height: radius * .12), eye);
+      canvas.drawOval(Rect.fromCenter(center: headCenter + Offset(radius * .25, radius * .04),
+        width: radius * .20, height: radius * .12), eye);
+      canvas.drawLine(headCenter + Offset(-radius * .32, radius * .24),
+        headCenter + Offset(radius * .32, radius * .24),
+        Paint()..color = const Color(0xFF64E8FF)..strokeWidth = 1.2);
+    } else {
+      final eyeY = headCenter.dy + radius * .02;
+      for (var side = -1; side <= 1; side += 2) {
+        final eyeCenter = Offset(side * radius * .29, eyeY);
+        final eyeRect = Rect.fromCircle(center: eyeCenter, radius: radius * .19);
+        canvas.drawOval(eyeRect, Paint()..color = Colors.white);
+        canvas.drawCircle(eyeCenter + Offset(side * radius * .025, radius * .015),
+          radius * .105, Paint()..color = const Color(0xFF26334A));
+        canvas.drawCircle(eyeCenter + Offset(side * radius * .035, -radius * .025),
+          radius * .045, Paint()..color = const Color(0xFF101B2A));
+        canvas.drawCircle(eyeCenter + Offset(-radius * .035, -radius * .055),
+          radius * .035, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(side * radius * .49, eyeY + radius * .28), radius * .10,
+          Paint()..color = const Color(0xFFFF7892).withValues(alpha: .55));
+      }
+      final smile = Path()
+        ..moveTo(-radius * .19, headCenter.dy + radius * .30)
+        ..quadraticBezierTo(0, headCenter.dy + radius * .49, radius * .19, headCenter.dy + radius * .30);
+      canvas.drawPath(smile, Paint()..color = const Color(0xFF633D48)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.8..strokeCap = StrokeCap.round);
+    }
+
+    // Signature props identify each class instantly.
+    if (index == 0 || index == 7) {
+      final gogglesY = headCenter.dy - radius * .30;
+      for (var side = -1; side <= 1; side += 2) {
+        final goggle = Rect.fromCenter(
+          center: Offset(side * radius * .28, gogglesY), width: radius * .38, height: radius * .31,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(goggle, Radius.circular(radius * .12)),
+          Paint()..shader = const LinearGradient(
+            colors: [Color(0xFFFFE7A1), Color(0xFF8D5735)],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          ).createShader(goggle),
+        );
+        canvas.drawCircle(goggle.center, radius * .105,
+          Paint()..shader = const RadialGradient(
+            colors: [Color(0xFFB8F6FF), Color(0xFF3283BD), Color(0xFF173E68)],
+          ).createShader(goggle));
+        canvas.drawCircle(goggle.center - Offset(radius * .035, radius * .035),
+          radius * .035, Paint()..color = Colors.white.withValues(alpha: .8));
+      }
+      canvas.drawLine(Offset(-radius * .10, gogglesY), Offset(radius * .10, gogglesY),
+        Paint()..color = const Color(0xFF74513C)..strokeWidth = 2);
+    } else if (index == 2) {
+      final hat = Path()
+        ..moveTo(-radius * .78, -radius * .68)
+        ..quadraticBezierTo(0, -radius * 1.42, radius * .76, -radius * .70)
+        ..lineTo(radius * .84, -radius * .52)
+        ..quadraticBezierTo(0, -radius * .36, -radius * .84, -radius * .52)
+        ..close();
+      canvas.drawPath(hat, Paint()..shader = const LinearGradient(
+        colors: [Color(0xFFE8C78A), Color(0xFF97623D)],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      ).createShader(Rect.fromCenter(center: Offset(0, -radius * .9), width: radius * 1.8, height: radius * .8)));
+      canvas.drawPath(hat, Paint()..color = const Color(0xFFFFE7B2).withValues(alpha: .6)
+        ..style = PaintingStyle.stroke..strokeWidth = 1);
+    } else if (index == 4) {
+      final cap = Rect.fromCenter(center: headCenter - Offset(0, radius * .48),
+        width: radius * 1.48, height: radius * .37);
+      canvas.drawRRect(RRect.fromRectAndRadius(cap, Radius.circular(radius * .15)),
+        Paint()..shader = const LinearGradient(colors: [Color(0xFF8DC7FF), Color(0xFF315FA5)])
+          .createShader(cap));
+      canvas.drawLine(cap.bottomLeft + Offset(radius * .1, 0),
+        cap.bottomRight - Offset(radius * .1, 0),
+        Paint()..color = const Color(0xFFFFD27C)..strokeWidth = 2);
+    } else if (index == 7) {
+      final hat = Path()
+        ..moveTo(-radius * .69, -radius * .74)
+        ..lineTo(-radius * .48, -radius * 1.25)
+        ..lineTo(-radius * .12, -radius * .97)
+        ..lineTo(radius * .12, -radius * 1.34)
+        ..lineTo(radius * .40, -radius * .92)
+        ..lineTo(radius * .67, -radius * .73)
+        ..close();
+      canvas.drawPath(hat, Paint()..color = const Color(0xFF33233D));
+      canvas.drawPath(hat, Paint()..color = const Color(0xFFFFD16B)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.6);
+      canvas.drawCircle(Offset(0, -radius * 1.02), radius * .12,
+        Paint()..color = const Color(0xFFFFD16B));
+    } else if (index == 3) {
+      canvas.drawLine(Offset(0, -radius * 1.13), Offset(0, -radius * 1.42),
+        Paint()..color = const Color(0xFF697B9B)..strokeWidth = 3);
+      canvas.drawCircle(Offset(0, -radius * 1.46), radius * .11,
+        Paint()..shader = const RadialGradient(colors: [Color(0xFFFFFFA8), Color(0xFFFFB52C)])
+          .createShader(Rect.fromCircle(center: Offset(0, -radius * 1.46), radius: radius * .12)));
+    } else if (index == 5) {
+      canvas.drawCircle(Offset(-radius * .49, -radius * .63), radius * .12,
+        Paint()..color = const Color(0xFFFFE7B4));
+      canvas.drawCircle(Offset(radius * .49, -radius * .63), radius * .12,
+        Paint()..color = const Color(0xFFFFE7B4));
+    }
+
+    // Strong glossy streaks and contact highlights finish the toy-like 3D volume.
+    final gloss = Paint()..shader = RadialGradient(
+      colors: [Colors.white.withValues(alpha: .5), Colors.white.withValues(alpha: 0)],
+      stops: const [0, 1],
+    ).createShader(Rect.fromCircle(center: headCenter - Offset(radius * .27, radius * .36),
+      radius: radius * .49));
+    canvas.drawOval(
+      Rect.fromCenter(center: headCenter - Offset(radius * .25, radius * .42),
+        width: radius * .72, height: radius * .36),
+      gloss,
+    );
+    canvas.drawLine(
+      Offset(-radius * .47, radius * .96), Offset(radius * .47, radius * .96),
+      Paint()..color = Colors.white.withValues(alpha: .28)..strokeWidth = 1.4..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
   }
 
   void _drawNameTag(Canvas canvas, String value, Offset center, Color color) {
