@@ -129,7 +129,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       _winnerId = data['winner_user_id']?.toString();
       _startedAt = DateTime.tryParse(data['started_at']?.toString() ?? '');
       _durationSeconds = (data['duration_seconds'] as num?)?.toInt() ?? 120;
-      _seed = widget.roomId.hashCode & 0x7fffffff;
+      _seed = (data['seed'] as num?)?.toInt() ?? (widget.roomId.hashCode & 0x7fffffff);
       _loading = false;
       _error = null;
       _channel ??= OdaBackend.watchArena(widget.roomId, _scheduleRefresh, _onPlayerMove);
