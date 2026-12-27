@@ -11,6 +11,7 @@ import 'services/room_presence.dart';
 import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
 import 'screens/pictionary_screen.dart';
+import 'screens/arena_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -62,6 +63,7 @@ const games = <String, String>{
   'Gizli Kimlik': 'undercover',
   'Anlat Bakalım': 'charades',
   'Çiz Bakalım': 'pictionary',
+  'ODA Arena': 'arena',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -165,10 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Gizli Kimlik', child: Text('🕵️  Gizli Kimlik')),
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
                   DropdownMenuItem(value: 'Çiz Bakalım', child: Text('🎨  Çiz Bakalım')),
+                  DropdownMenuItem(value: 'ODA Arena', child: Text('🏝️  ODA Arena')),
                 ],
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
-                  if (_selectedGame == 'Çiz Bakalım' && _playerLimit > 8) _playerLimit = 8;
+                  if ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'ODA Arena') && _playerLimit > 8) _playerLimit = 8;
                 }),
               ),
               const SizedBox(height: 12),
@@ -177,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Expanded(child: Text('Oyuncu sınırı')),
                   IconButton(onPressed: _playerLimit > 2 ? () => setSheetState(() => _playerLimit--) : null, icon: const Icon(Icons.remove_circle_outline)),
                   Text('$_playerLimit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(onPressed: _playerLimit < (_selectedGame == 'Çiz Bakalım' ? 8 : 20) ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  IconButton(onPressed: _playerLimit < ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'ODA Arena') ? 8 : 20) ? () => setSheetState(() => _playerLimit++) : null, icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -403,6 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _GameTile(icon: '🕵️', title: 'Gizli Kimlik', subtitle: 'Aranızdaki gizli kişiyi bul', color: const Color(0xFF315D72), onTap: () { setState(() => _selectedGame = 'Gizli Kimlik'); _createRoom(); }),
             _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
             _GameTile(icon: '🎨', title: 'Çiz Bakalım', subtitle: 'Çiz, tahmin et ve puanları topla', color: const Color(0xFF386B8A), onTap: () { setState(() => _selectedGame = 'Çiz Bakalım'); _createRoom(); }),
+            _GameTile(icon: '🏝️', title: 'ODA Arena', subtitle: 'Herkes kaçsın, son kalan kazansın!', color: const Color(0xFF287C79), onTap: () { setState(() => _selectedGame = 'ODA Arena'); _createRoom(); }),
             const SizedBox(height: 24),
             Center(child: Text('2–20 oyuncu  •  iOS + Android', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
             if (!_online) ...[
@@ -612,6 +616,11 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         (isPlaying || _room?.status == 'finished') &&
         _room?.gameKey == 'pictionary') {
       return PictionaryScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'arena') {
+      return ArenaScreen(roomId: widget.roomId!, isHost: isHost);
     }
     return Scaffold(
       appBar: AppBar(
