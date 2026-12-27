@@ -551,6 +551,7 @@ class _ArenaPainter extends CustomPainter {
       RRect.fromRectAndRadius(arena.deflate(5), const Radius.circular(23)),
       Paint()..color = const Color(0xFF183D50),
     );
+    _drawIslandDepth(canvas, arena, t);
 
     const gap = 4.5;
     final board = arena.deflate(9);
@@ -1283,18 +1284,123 @@ class _ArenaPainter extends CustomPainter {
       Paint()..color = const Color(0xFFFFF7D2));
   }
 
+  void _drawIslandDepth(Canvas canvas, Rect arena, double t) {
+    final depth = math.min(20.0, arena.height * .045).toDouble();
+    final topLeft = arena.bottomLeft + const Offset(5, -3);
+    final topRight = arena.bottomRight + const Offset(-5, -3);
+    final face = Path()
+      ..moveTo(topLeft.dx, topLeft.dy)
+      ..lineTo(topRight.dx, topRight.dy)
+      ..lineTo(topRight.dx - 6, topRight.dy + depth)
+      ..lineTo(topLeft.dx + 6, topLeft.dy + depth)
+      ..close();
+    canvas.drawPath(face.shift(const Offset(0, 4)),
+      Paint()..color = const Color(0xAA030B1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    canvas.drawPath(face, Paint()..shader = const LinearGradient(
+      colors: [Color(0xFF60718C), Color(0xFF35445F), Color(0xFF17263E)],
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+    ).createShader(Rect.fromLTRB(topLeft.dx, topLeft.dy, topRight.dx, topRight.dy + depth)));
+    canvas.drawPath(face, Paint()..color = const Color(0xFFB9D6C9).withValues(alpha: .45)
+      ..style = PaintingStyle.stroke..strokeWidth = 1.4);
+
+    const blocks = 12;
+    final blockWidth = (topRight.dx - topLeft.dx) / blocks;
+    for (var i = 0; i < blocks; i++) {
+      final left = topLeft.dx + i * blockWidth;
+      final right = left + blockWidth - 2;
+      final block = Rect.fromLTRB(left + 1, topLeft.dy + 3, right, topLeft.dy + depth - 1);
+      final tone = i.isEven ? const Color(0xFF53637C) : const Color(0xFF40516D);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(block, const Radius.circular(3)),
+        Paint()..shader = LinearGradient(
+          colors: [Color.lerp(tone, Colors.white, .15)!, tone, const Color(0xFF1D2B43)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ).createShader(block),
+      );
+      canvas.drawLine(block.topLeft + const Offset(3, 1), block.topRight - const Offset(3, 0),
+        Paint()..color = Colors.white.withValues(alpha: .14)..strokeWidth = 1);
+    }
+
+    for (final fraction in [.22, .76]) {
+      final x = arena.left + arena.width * fraction;
+      final baseY = arena.bottom + depth * .72;
+      final stream = Path()
+        ..moveTo(x - 5, arena.bottom - 1)
+        ..cubicTo(x - 10 + math.sin(t * 2) * 2, baseY - 2,
+          x + 7 + math.sin(t * 2.4) * 3, baseY + 2,
+          x + 3, arena.bottom + depth + 7);
+      canvas.drawPath(stream, Paint()
+        ..color = const Color(0xFF40C8F8).withValues(alpha: .55)
+        ..strokeWidth = 8..style = PaintingStyle.stroke..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawPath(stream, Paint()
+        ..color = const Color(0xFFB8F4FF).withValues(alpha: .82)
+        ..strokeWidth = 2..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(x - 9, arena.bottom + 4), Offset(x + 8, arena.bottom + 4),
+        Paint()..color = const Color(0xFF88E8FF).withValues(alpha: .25)..strokeWidth = 2);
+    }
+
+    final lavaX = arena.left + arena.width * .48;
+    final lava = Path()
+      ..moveTo(lavaX - 4, arena.bottom + 1)
+      ..lineTo(lavaX + 2, arena.bottom + depth * .48)
+      ..lineTo(lavaX - 3, arena.bottom + depth * .80);
+    canvas.drawPath(lava, Paint()..color = const Color(0xFFFF9B40).withValues(alpha: .9)
+      ..strokeWidth = 2.1..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
+  }
+
   void _drawCornerDecor(Canvas canvas, Rect arena, double t) {
     final points = [
-      arena.topLeft + const Offset(16, 14),
-      arena.topRight + const Offset(-16, 14),
-      arena.bottomLeft + const Offset(16, -14),
-      arena.bottomRight + const Offset(-16, -14),
+      arena.topLeft + const Offset(24, 18),
+      arena.topRight + const Offset(-24, 18),
+      arena.bottomLeft + const Offset(24, -17),
+      arena.bottomRight + const Offset(-24, -17),
     ];
-    for (final point in points) {
-      canvas.drawCircle(point, 3.2, Paint()..color = const Color(0xFFFFD98B).withValues(alpha: .75));
-      canvas.drawCircle(point, 6 + math.sin(t * 3).abs() * 1.2,
-        Paint()..color = const Color(0xFFFFD98B).withValues(alpha: .13)
-          ..style = PaintingStyle.stroke..strokeWidth = 1.4);
+    for (var i = 0; i < points.length; i++) {
+      final point = points[i];
+      final base = Rect.fromCenter(center: point + const Offset(0, 5), width: 23, height: 16);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(base, const Radius.circular(4)),
+        Paint()..shader = const LinearGradient(
+          colors: [Color(0xFFB5C4D3), Color(0xFF5E728A), Color(0xFF344761)],
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        ).createShader(base),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(base.deflate(2), const Radius.circular(3)),
+        Paint()..color = const Color(0xFFD8E4E9).withValues(alpha: .45)
+          ..style = PaintingStyle.stroke..strokeWidth = 1,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: point - const Offset(0, 5), width: 22, height: 9),
+        Paint()..color = const Color(0xFF25364D),
+      );
+      final pulse = .72 + math.sin(t * 8 + i) * .15;
+      final flame = Path()
+        ..moveTo(point.dx - 5, point.dy - 8)
+        ..quadraticBezierTo(point.dx - 11, point.dy - 21 - pulse * 5,
+          point.dx, point.dy - 30 - pulse * 5)
+        ..quadraticBezierTo(point.dx + 10, point.dy - 20 - pulse * 4,
+          point.dx + 5, point.dy - 8)
+        ..close();
+      canvas.drawPath(flame, Paint()
+        ..color = const Color(0xFFFF8D36).withValues(alpha: .30)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+      canvas.drawPath(flame, Paint()..shader = const LinearGradient(
+        colors: [Color(0xFFFFF4A7), Color(0xFFFFB339), Color(0xFFFF5D26)],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      ).createShader(Rect.fromCenter(center: point - const Offset(0, 19),
+        width: 14, height: 25)));
+      final core = Path()
+        ..moveTo(point.dx - 2.5, point.dy - 9)
+        ..quadraticBezierTo(point.dx - 4.5, point.dy - 20, point.dx, point.dy - 24 - pulse * 2)
+        ..quadraticBezierTo(point.dx + 4.5, point.dy - 18, point.dx + 2.5, point.dy - 9)
+        ..close();
+      canvas.drawPath(core, Paint()..color = const Color(0xFFFFF7D0));
+      canvas.drawCircle(point, 17 + pulse * 2,
+        Paint()..color = const Color(0xFFFFB84D).withValues(alpha: .08)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     }
   }
 
