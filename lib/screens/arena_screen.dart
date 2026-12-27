@@ -527,7 +527,6 @@ class _ArenaPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
     final t = elapsed;
     _drawBackdrop(canvas, size, t);
 
@@ -836,7 +835,7 @@ class _ArenaPainter extends CustomPainter {
       textDirection: TextDirection.ltr, maxLines: 1,
     )..layout(maxWidth: 82);
     final pill = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center + Offset(0, 1), width: painter.width + 13, height: 15),
+      Rect.fromCenter(center: center + const Offset(0, 1), width: painter.width + 13, height: 15),
       const Radius.circular(7),
     );
     canvas.drawRRect(pill, Paint()..color = const Color(0xCC101D31));
