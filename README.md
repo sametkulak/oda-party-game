@@ -75,6 +75,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0025_quick_quiz_40_unique_questions.sql`
    - `supabase/migrations/0026_quick_quiz_250_questions_check.sql`
    - `supabase/migrations/0027_pictionary_game.sql` (Çiz Bakalım)
+   - `supabase/migrations/0028_pictionary_turn_idempotency.sql` (tur geçişinde çift isteği engelleme)
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
