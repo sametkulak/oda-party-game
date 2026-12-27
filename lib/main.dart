@@ -402,6 +402,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _GameTile(icon: '🧠', title: 'Hızlı Quiz', subtitle: 'Bilgini ve hızını göster', color: const Color(0xFF5543A5), onTap: () { setState(() => _selectedGame = 'Hızlı Quiz'); _createRoom(); }),
             _GameTile(icon: '🕵️', title: 'Gizli Kimlik', subtitle: 'Aranızdaki gizli kişiyi bul', color: const Color(0xFF315D72), onTap: () { setState(() => _selectedGame = 'Gizli Kimlik'); _createRoom(); }),
             _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
+            _GameTile(icon: '🎨', title: 'Çiz Bakalım', subtitle: 'Çiz, tahmin et ve puanları topla', color: const Color(0xFF386B8A), onTap: () { setState(() => _selectedGame = 'Çiz Bakalım'); _createRoom(); }),
             const SizedBox(height: 24),
             Center(child: Text('2–20 oyuncu  •  iOS + Android', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
             if (!_online) ...[
