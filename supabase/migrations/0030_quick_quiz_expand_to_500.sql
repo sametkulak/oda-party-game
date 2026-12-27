@@ -113,9 +113,7 @@ values
 ('Güncel Bilgi','2025 Nobel Edebiyat Ödülü sahibi László Krasznahorkai hangi ülkenin yazarıdır?','["Polonya","Macaristan","Romanya","Çekya"]'::jsonb,1,'László Krasznahorkai Macar yazardır.',true),
 ('Güncel Bilgi','2026 FIFA Dünya Kupası tarihinde ilk kez kaç takımlı format uygulandı?','["24","32","40","48"]'::jsonb,3,'2026 Dünya Kupası 48 takımla düzenlenen ilk turnuvadır.',true),
 ('Güncel Bilgi','2026 Kış Olimpiyatları''nın ev sahibi ana şehirlerinden biri hangisiydi?','["Milano","Paris","Oslo","Sapporo"]'::jsonb,0,'Milano-Cortina 2026 organizasyonunun ana merkezlerinden biri Milano''ydu.',true),
-('Güncel Bilgi','2025 yılında Türkiye''de TEKNOFEST İstanbul etkinliği hangi tarih aralığında düzenlendi?','["17-21 Eylül","1-5 Mayıs","10-14 Temmuz","25-29 Ekim"]'::jsonb,0,'TEKNOFEST İstanbul 2025, 17-21 Eylül tarihlerinde Atatürk Havalimanı''nda yapıldı.',true),
-('Güncel Bilgi','2025 yılında Türkiye''nin milli kadın voleybol takımı hangi büyük uluslararası turnuvada şampiyonluk elde etti?','["FIVB Milletler Ligi","Dünya Kupası","Olimpiyatlar","Avrupa Oyunları"]'::jsonb,0,'Türkiye Kadın Voleybol Millî Takımı 2025 VNL şampiyonu oldu.',true),
-('Güncel Bilgi','2025 yılında Türkiye''nin A Millî Futbol Takımı hangi büyük turnuvaya katılma hakkı elde etti?','["2026 FIFA Dünya Kupası","2025 FIFA Kulüpler Dünya Kupası","2028 Avrupa Şampiyonası","2024 Avrupa Şampiyonası"]'::jsonb,0,'Türkiye 2026 FIFA Dünya Kupası''na katılma hakkı kazandı.',true)
+('Güncel Bilgi','2025 yılında Türkiye''de TEKNOFEST İstanbul etkinliği hangi tarih aralığında düzenlendi?','["17-21 Eylül","1-5 Mayıs","10-14 Temmuz","25-29 Ekim"]'::jsonb,0,'TEKNOFEST İstanbul 2025, 17-21 Eylül tarihlerinde Atatürk Havalimanı''nda yapıldı.',true)
 on conflict (question) do nothing;
 
 do $$
