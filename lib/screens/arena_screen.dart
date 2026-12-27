@@ -30,7 +30,7 @@ class _ArenaPlayer {
   final String name;
   final int colorIndex;
   double x, y, targetX, targetY;
-  bool eliminated, jumping = false;
+  bool eliminated, jumping = false, connected = true;
   String? reason;
   DateTime jumpUntil = DateTime.fromMillisecondsSinceEpoch(0);
 }
@@ -54,6 +54,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   Offset _joystick = Offset.zero;
   int _seed = 2317, _durationSeconds = 120;
   bool _isHost = false, _loading = true, _refreshBusy = false, _finishing = false;
+  double _arenaAspectRatio = 1.38;
 
   @override
   void initState() {
@@ -118,8 +119,10 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
             eliminated: row['is_eliminated'] == true,
             reason: row['elimination_reason']?.toString(),
           );
+          _players[id]!.connected = row['is_connected'] != false;
         } else {
           existing.eliminated = row['is_eliminated'] == true;
+          existing.connected = row['is_connected'] != false;
           existing.reason = row['elimination_reason']?.toString();
         }
       }
@@ -215,7 +218,13 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     final seconds = _elapsed, radius = _safeRadius(_elapsed);
     for (final p in _players.values) {
       if (p.eliminated || _eliminating.contains(p.id)) continue;
-      final dx = p.x - .5, dy = p.y - .5;
+      if (!p.connected) {
+        _eliminate(p, 'Bağlantısı kesildi');
+        continue;
+      }
+      final aspect = _arenaAspectRatio;
+      final dx = (p.x - .5) * (aspect >= 1 ? aspect : 1.0);
+      final dy = (p.y - .5) * (aspect >= 1 ? 1.0 : 1.0 / aspect);
       if (math.sqrt(dx * dx + dy * dy) > radius) {
         _eliminate(p, 'Güvenli alanın dışında kaldı');
       } else if (_onDangerTile(p, seconds)) {
@@ -297,6 +306,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
           actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Yenile')]),
         body: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxWidth < 520;
+          _arenaAspectRatio = (compact ? 1.18 : 1.42) * .87 / .89;
           return Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
               _HudPill(icon: Icons.timer_rounded, label: finished ? 'TAMAMLANDI' :
