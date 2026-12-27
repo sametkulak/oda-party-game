@@ -574,6 +574,7 @@ class _ArenaPainter extends CustomPainter {
 
     _drawBoardTrim(canvas, arena, t);
     _drawSafeZone(canvas, arena, t);
+    _drawRotatingHazard(canvas, arena, t);
     for (final player in players) {
       _drawPlayer(canvas, arena, player, t);
     }
@@ -1215,6 +1216,71 @@ class _ArenaPainter extends CustomPainter {
       canvas.drawCircle(point, 1.0,
         Paint()..color = active ? const Color(0xFFFFD0D8) : Colors.white24);
     }
+  }
+
+  void _drawRotatingHazard(Canvas canvas, Rect arena, double t) {
+    final center = Offset(arena.left + arena.width * .51,
+        arena.top + arena.height * .34);
+    final scale = math.min(arena.width, arena.height);
+    final length = scale * .24;
+    final thickness = math.max(7.0, scale * .018);
+
+    canvas.drawCircle(center, length * .55,
+      Paint()..color = const Color(0xFFFF8D42).withValues(alpha: .13 + math.sin(t * 3).abs() * .08)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
+    canvas.drawCircle(center + const Offset(0, 7), length * .28,
+      Paint()..color = const Color(0xFF071323).withValues(alpha: .55));
+    canvas.drawCircle(center, length * .32,
+      Paint()..shader = const RadialGradient(
+        colors: [Color(0xFF697B9E), Color(0xFF273650), Color(0xFF111D34)],
+        stops: [0, .58, 1],
+      ).createShader(Rect.fromCircle(center: center, radius: length * .32)));
+    canvas.drawCircle(center, length * .32,
+      Paint()..color = const Color(0xFFB6CBE7).withValues(alpha: .7)
+        ..style = PaintingStyle.stroke..strokeWidth = 2);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(t * 1.12);
+    final beam = Rect.fromCenter(center: Offset.zero, width: length * 2.0, height: thickness);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(beam.inflate(3), Radius.circular(thickness)),
+      Paint()..color = const Color(0xFFFF9F42).withValues(alpha: .25)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(beam, Radius.circular(thickness * .48)),
+      Paint()..shader = const LinearGradient(
+        colors: [Color(0xFFFFE3A0), Color(0xFFFF9D3F), Color(0xFFB94F29)],
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      ).createShader(beam),
+    );
+    canvas.drawLine(
+      Offset(-length * .82, -thickness * .25),
+      Offset(length * .82, -thickness * .25),
+      Paint()..color = Colors.white.withValues(alpha: .75)
+        ..strokeWidth = math.max(1.1, thickness * .12)..strokeCap = StrokeCap.round,
+    );
+    for (var side = -1; side <= 1; side += 2) {
+      final end = Offset(side * length * .88, 0);
+      canvas.drawCircle(end, thickness * .66,
+        Paint()..shader = const RadialGradient(
+          colors: [Color(0xFFFFF1C6), Color(0xFFFFB84C), Color(0xFF91512C)],
+        ).createShader(Rect.fromCircle(center: end, radius: thickness * .7)));
+      canvas.drawCircle(end, thickness * .66,
+        Paint()..color = const Color(0xFFFFE9B2).withValues(alpha: .85)
+          ..style = PaintingStyle.stroke..strokeWidth = 1);
+    }
+    canvas.restore();
+
+    canvas.drawCircle(center, length * .19,
+      Paint()..shader = const RadialGradient(
+        colors: [Color(0xFFE7F5FF), Color(0xFF6B7FA5), Color(0xFF202E49)],
+      ).createShader(Rect.fromCircle(center: center, radius: length * .20)));
+    canvas.drawCircle(center, length * .095,
+      Paint()..color = const Color(0xFFFFD66B));
+    canvas.drawCircle(center, length * .04,
+      Paint()..color = const Color(0xFFFFF7D2));
   }
 
   void _drawCornerDecor(Canvas canvas, Rect arena, double t) {
