@@ -2282,3 +2282,2055 @@ begin
 end; $$;
 revoke all on function public.create_room(text,text,integer,text) from public;
 grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then
+    raise exception 'invalid_stroke_style';
+  end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+  if v_word is null then raise exception 'pictionary_secret_word_missing'; end if;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+-- Turn expiry is advanced by connected clients through finish_pictionary_turn.
+-- pg_cron uses minute-based schedules on common Supabase installations, so do
+-- not install or schedule a sub-minute job from this migration.
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then raise exception 'invalid_stroke_style'; end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('oda-pictionary-turn-advance','10 seconds',
+  $job$select public.advance_expired_pictionary_turns();$job$);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then
+    raise exception 'invalid_stroke_style';
+  end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+  if v_word is null then raise exception 'pictionary_secret_word_missing'; end if;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+-- Turn expiry is advanced by connected clients through finish_pictionary_turn.
+-- pg_cron uses minute-based schedules on common Supabase installations, so do
+-- not install or schedule a sub-minute job from this migration.
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then raise exception 'invalid_stroke_style'; end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('oda-pictionary-turn-advance','10 seconds',
+  $job$select public.advance_expired_pictionary_turns();$job$);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then
+    raise exception 'invalid_stroke_style';
+  end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+  if v_word is null then raise exception 'pictionary_secret_word_missing'; end if;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+-- Turn expiry is advanced by connected clients through finish_pictionary_turn.
+-- pg_cron uses minute-based schedules on common Supabase installations, so do
+-- not install or schedule a sub-minute job from this migration.
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then raise exception 'invalid_stroke_style'; end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('oda-pictionary-turn-advance','10 seconds',
+  $job$select public.advance_expired_pictionary_turns();$job$);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then
+    raise exception 'invalid_stroke_style';
+  end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+  if v_word is null then raise exception 'pictionary_secret_word_missing'; end if;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+-- Turn expiry is advanced by connected clients through finish_pictionary_turn.
+-- pg_cron uses minute-based schedules on common Supabase installations, so do
+-- not install or schedule a sub-minute job from this migration.
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
+ or p_width<1 or p_width>32 then raise exception 'invalid_stroke_style'; end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
+  returning id into v_id;
+  return v_id;
+end; $$;
+
+create or replace function public.clear_pictionary_canvas(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer;
+end; $$;
+
+create or replace function public.undo_pictionary_stroke(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
+  delete from public.drawing_strokes where id=(
+    select id from public.drawing_strokes
+    where room_id=p_room_id and turn_number=(s.state->>'turn_number')::integer
+    order by id desc limit 1
+  );
+end; $$;
+
+create or replace function public.submit_pictionary_guess(p_room_id uuid,p_guess text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  v_word text;
+  v_guess_norm text;
+  v_word_norm text;
+  v_elapsed integer;
+  v_points integer;
+  v_already boolean;
+  v_all_guessed boolean;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  if char_length(trim(coalesce(p_guess,'')))<1 or char_length(p_guess)>80 then raise exception 'invalid_guess';
+  end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found or s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+  if s.state->>'current_drawer_id'=auth.uid()::text then raise exception 'drawer_cannot_guess'; end if;
+  if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid() and is_correct) then
+    raise exception 'already_guessed';
+  end if;
+  if exists(select 1 from public.drawing_guesses where room_id=p_room_id
+    and turn_number=(s.state->>'turn_number')::integer and user_id=auth.uid()
+    and created_at>now()-interval '1 second') then raise exception 'guess_rate_limited'; end if;
+
+  select w.word into v_word from public.drawing_private_words p
+  join public.drawing_word_bank w on w.id=p.word_id
+  where p.room_id=p_room_id and p.turn_number=(s.state->>'turn_number')::integer;
+
+  v_guess_norm:=regexp_replace(translate(lower(trim(p_guess)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_word_norm:=regexp_replace(translate(lower(trim(v_word)),'İIıŞşĞğÜüÖöÇç','iiissgguuoocc'),'[^a-z0-9]','','g');
+  v_guess_norm:=replace(v_guess_norm,' ','');
+  v_word_norm:=replace(v_word_norm,' ','');
+  if v_guess_norm<>v_word_norm then
+    insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+    values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),false,0);
+    return jsonb_build_object('correct',false,'points',0);
+  end if;
+
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-(s.state->>'turn_started_at')::timestamptz)))::integer);
+  v_points:=case when v_elapsed<=10 then 15 when v_elapsed<=20 then 13
+    when v_elapsed<=30 then 11 when v_elapsed<=40 then 9
+    when v_elapsed<=50 then 7 else 5 end;
+
+  insert into public.drawing_guesses(room_id,turn_number,user_id,guess,is_correct,points_awarded)
+  values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),trim(p_guess),true,v_points);
+  update public.drawing_scores set score=score+v_points,correct_guesses=correct_guesses+1
+    where room_id=p_room_id and user_id=auth.uid();
+  update public.drawing_scores set score=score+5
+    where room_id=p_room_id and user_id=(s.state->>'current_drawer_id')::uuid;
+  update public.game_sessions set state=jsonb_set(state,'{guessed_user_ids}',
+    coalesce(state->'guessed_user_ids','[]'::jsonb)||jsonb_build_array(auth.uid()::text),true),
+    updated_at=now() where room_id=p_room_id;
+
+  select not exists(
+    select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct)
+  ) into v_all_guessed;
+
+  return jsonb_build_object('correct',true,'points',v_points,'drawer_points',5,
+    'all_guessed',v_all_guessed);
+end; $$;
+
+create or replace function public.finish_pictionary_turn(p_room_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.game_sessions%rowtype;
+  ids text[];
+  idx integer;
+  next_id uuid;
+  next_word public.drawing_word_bank%rowtype;
+  next_turn integer;
+begin
+  if auth.uid() is null or not public.is_room_member(p_room_id) then raise exception 'room_membership_required'; end if;
+  select * into s from public.game_sessions where room_id=p_room_id and game_key='pictionary' for update;
+  if not found then raise exception 'pictionary_session_not_found'; end if;
+  if s.state->>'phase'<>'playing' then raise exception 'game_not_playing'; end if;
+
+  if now()<(s.state->>'turn_ends_at')::timestamptz
+    and not exists(select 1 from public.room_players rp
+      where rp.room_id=p_room_id and rp.user_id<>(s.state->>'current_drawer_id')::uuid
+      and rp.is_connected and rp.last_seen_at>=now()-interval '60 seconds'
+      and not exists(select 1 from public.drawing_guesses g where g.room_id=p_room_id
+        and g.turn_number=(s.state->>'turn_number')::integer and g.user_id=rp.user_id and g.is_correct))
+  then raise exception 'turn_not_finished'; end if;
+
+  ids:=array(select jsonb_array_elements_text(s.state->'player_order'));
+  next_turn:=(s.state->>'turn_number')::integer+1;
+  if next_turn>(s.state->>'max_turns')::integer then
+    update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+      updated_at=now() where room_id=p_room_id;
+    update public.rooms set status='finished' where id=p_room_id;
+    return;
+  end if;
+
+  idx:=next_turn-1;
+  next_id:=ids[idx+1]::uuid;
+  select * into next_word from public.drawing_word_bank w
+  where not exists(select 1 from public.drawing_private_words p
+    where p.room_id=p_room_id and p.word_id=w.id)
+  order by random() limit 1;
+  if next_word.id is null then
+    select * into next_word from public.drawing_word_bank order by random() limit 1;
+  end if;
+
+  insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+  values(p_room_id,next_turn,next_id,next_word.id);
+  update public.game_sessions set state=state||jsonb_build_object(
+    'turn_index',idx,'current_drawer_id',next_id,'turn_number',next_turn,
+    'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+    'guessed_user_ids','[]'::jsonb
+  ),current_round=next_turn,updated_at=now() where room_id=p_room_id;
+end; $$;
+
+create or replace function public.advance_expired_pictionary_turns()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_ids text[];
+  v_next integer;
+  v_next_word public.drawing_word_bank%rowtype;
+  v_next_id uuid;
+  v_processed integer:=0;
+begin
+  for v_session in
+    select gs.* from public.game_sessions gs
+    where gs.game_key='pictionary' and gs.state->>'phase'='playing'
+      and (gs.state->>'turn_ends_at')::timestamptz<=now()
+    order by (gs.state->>'turn_ends_at')::timestamptz
+    limit 100 for update of gs skip locked
+  loop
+    v_ids:=array(select jsonb_array_elements_text(v_session.state->'player_order'));
+    v_next:=(v_session.state->>'turn_number')::integer+1;
+    if v_next>(v_session.state->>'max_turns')::integer then
+      update public.game_sessions set state=state||jsonb_build_object('phase','finished','turn_ends_at',now()),
+        updated_at=now() where room_id=v_session.room_id;
+      update public.rooms set status='finished' where id=v_session.room_id;
+    else
+      v_next_id:=v_ids[v_next]::uuid;
+      select * into v_next_word from public.drawing_word_bank w
+      where not exists(select 1 from public.drawing_private_words p
+        where p.room_id=v_session.room_id and p.word_id=w.id)
+      order by random() limit 1;
+      if v_next_word.id is null then
+        select * into v_next_word from public.drawing_word_bank order by random() limit 1;
+      end if;
+      insert into public.drawing_private_words(room_id,turn_number,user_id,word_id)
+      values(v_session.room_id,v_next,v_next_id,v_next_word.id);
+      update public.game_sessions set state=state||jsonb_build_object(
+        'turn_index',v_next-1,'current_drawer_id',v_next_id,'turn_number',v_next,
+        'turn_started_at',now(),'turn_ends_at',now()+interval '60 seconds',
+        'guessed_user_ids','[]'::jsonb
+      ),current_round=v_next,updated_at=now() where room_id=v_session.room_id;
+    end if;
+    v_processed:=v_processed+1;
+  end loop;
+  return v_processed;
+end; $$;
+
+revoke all on function public.start_pictionary_game(uuid) from public;
+revoke all on function public.get_my_pictionary_state(uuid) from public;
+revoke all on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) from public;
+revoke all on function public.clear_pictionary_canvas(uuid) from public;
+revoke all on function public.undo_pictionary_stroke(uuid) from public;
+revoke all on function public.submit_pictionary_guess(uuid,text) from public;
+revoke all on function public.finish_pictionary_turn(uuid) from public;
+revoke all on function public.advance_expired_pictionary_turns() from public,anon,authenticated;
+
+grant execute on function public.start_pictionary_game(uuid) to authenticated;
+grant execute on function public.get_my_pictionary_state(uuid) to authenticated;
+grant execute on function public.save_pictionary_stroke(uuid,jsonb,text,numeric,boolean) to authenticated;
+grant execute on function public.clear_pictionary_canvas(uuid) to authenticated;
+grant execute on function public.undo_pictionary_stroke(uuid) to authenticated;
+grant execute on function public.submit_pictionary_guess(uuid,text) to authenticated;
+grant execute on function public.finish_pictionary_turn(uuid) to authenticated;
+
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule('oda-pictionary-turn-advance','10 seconds',
+  $job$select public.advance_expired_pictionary_turns();$job$);
+
+do $$
+begin
+  alter publication supabase_realtime add table public.drawing_strokes;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_scores;
+exception when duplicate_object then null;
+end $;
+do $ begin
+  alter publication supabase_realtime add table public.drawing_guesses;
+exception when duplicate_object then null;
+end $;
+
+-- Keep the shared room-creation RPC compatible with the new game key and
+-- enforce the Pictionary-specific 2-8 player limit on the server.
+create or replace function public.create_room(
+  p_code text,p_game_key text,p_max_players integer,p_display_name text
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_user_id uuid:=auth.uid();
+  v_room_id uuid;
+begin
+  if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_code !~ '^[A-Z0-9]{6}$' then raise exception 'invalid_room_code'; end if;
+  if p_game_key not in ('quick_quiz','undercover','charades','pictionary') then raise exception 'invalid_game'; end if;
+  if p_max_players<2 or p_max_players>20 then raise exception 'invalid_player_limit'; end if;
+  if p_game_key='pictionary' and p_max_players>8 then raise exception 'pictionary_max_eight_players'; end if;
+  if char_length(trim(p_display_name))<1 or char_length(trim(p_display_name))>16 then raise exception 'invalid_display_name'; end if;
+  insert into public.rooms(code,host_id,game_key,max_players)
+  values(p_code,v_user_id,p_game_key,p_max_players) returning id into v_room_id;
+  insert into public.room_players(room_id,user_id,display_name,is_host)
+  values(v_room_id,v_user_id,trim(p_display_name),true);
+  return v_room_id;
+end; $$;
+revoke all on function public.create_room(text,text,integer,text) from public;
+grant execute on function public.create_room(text,text,integer,text) to authenticated;
