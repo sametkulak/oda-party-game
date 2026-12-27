@@ -94,7 +94,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   int get _alive => _players.values.where((p) => !p.eliminated).length;
 
   double _safeRadius(double seconds) =>
-      0.48 - 0.37 * (seconds / 92).clamp(0.0, 1.0).toDouble();
+      0.48 - 0.455 * (seconds / 112).clamp(0.0, 1.0).toDouble();
 
   Future<void> _load() async {
     if (_refreshBusy) return;
@@ -474,7 +474,7 @@ class _ArenaPainter extends CustomPainter {
       }
     }
 
-    final safeRadius = (.48 - .37 * (t / 92).clamp(0.0, 1.0).toDouble()) *
+    final safeRadius = (.48 - .455 * (t / 112).clamp(0.0, 1.0).toDouble()) *
       math.min(arena.width, arena.height).toDouble();
     canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFF9EF3DB).withValues(alpha: .075));
     canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFFB9FFE9).withValues(alpha: .9)
