@@ -4,33 +4,20 @@ Bu klasördeki SQL migration dosyaları uygulamanın veritabanı şemasını, g�
 
 ## Kurulum sırası
 
-Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
+**Yeni ve boş bir Supabase projesi** için en kolay yöntem, SQL Editor'da `setup_all.sql` dosyasının tamamını tek seferde çalıştırmaktır. Bu dosya 0001-0017 ve 0020-0028 migration içeriklerini doğru sırayla birleştirir. Nargile Atölyesi'ne ait 0018/0019 migration'ları bilerek dahil edilmemiştir; 0020 migration'ı eski kurulumlarda bu özelliği temizler.
 
-1. `migrations/0001_initial_schema.sql`
-2. `migrations/0002_room_security_and_start.sql`
-3. `migrations/0003_quick_quiz.sql`
-4. `migrations/0004_undercover_game.sql`
-5. `migrations/0005_charades_game.sql`
-6. `migrations/0006_room_presence_and_host_handoff.sql`
-7. `migrations/0007_undercover_disconnect_handling.sql`
-8. `migrations/0008_charades_disconnect_handling.sql`
-9. `migrations/0009_charades_client_recovery.sql`
-10. `migrations/0010_charades_server_timer.sql`
-11. `migrations/0011_quiz_server_timer.sql`
-12. `migrations/0012_undercover_host_independent_resolution.sql`
-13. `migrations/0013_rejoin_existing_room.sql`
-14. `migrations/0014_charades_wrong_answer_penalty.sql`
-15. `migrations/0015_charades_score_realtime.sql`
-16. `migrations/0016_charades_1000_cards_difficulty.sql`
-17. `migrations/0017_charades_no_repeat_turn_advance.sql`
-18. `migrations/0018_nargile_race_game.sql`
+Alternatif olarak yalnızca migration dosyalarını şu sırayla çalıştır:
+
+`0001` → `0002` → `0003` → `0004` → `0005` → `0006` → `0007` → `0008` → `0009` → `0010` → `0011` → `0012` → `0013` → `0014` → `0015` → `0016` → `0017` → `0020` → `0021` → `0022` → `0023` → `0024` → `0025` → `0026` → `0027` → `0028`.
+
+Bu kurulum dosyası yalnızca **boş/yeni proje** içindir. Mevcut canlı veritabanında tekrar çalıştırma; mevcut projelerde yalnızca henüz uygulanmamış migration'lar, migration geçmişi kontrol edilerek uygulanmalıdır.
 
 ## Dashboard ayarları
 
 1. Supabase'te yeni bir proje oluştur.
 2. Authentication → Sign In / Providers bölümünden **Anonymous Sign-Ins** özelliğini etkinleştir.
-3. SQL migration dosyalarını yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql`, `pg_cron` uzantısını etkinleştirir ve `oda-charades-turn-advance` adlı 10 saniyelik görevi kaydeder. `0011_quiz_server_timer.sql`, aynı uzantıyı kullanarak `oda-quick-quiz-question-advance` görevini kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; 10 saniyelik alt-dakika zamanlaması için Supabase dokümantasyonunda belirtilen desteklenen Postgres sürümü (15.1.1.61 veya üzeri) gerekir.
-4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores` tablolarının `supabase_realtime` içinde bulunduğunu doğrula. `0015` migrasyonu özellikle `charades_scores` değişikliklerini canlı yayına ekler; böylece doğru/yanlış cevap puanı diğer telefonlarda anında güncellenir.
+3. Yeni proje kurulumunda `setup_all.sql` dosyasını veya migration'ları yukarıdaki sırayla çalıştır. `0010_charades_server_timer.sql` ve `0011_quiz_server_timer.sql`, `pg_cron` uzantısını etkinleştirip zamanlanmış görevleri kaydeder. Supabase Cron/pg_cron özelliği etkin olmalıdır; 10 saniyelik alt-dakika zamanlaması için desteklenen Postgres sürümü gerekir. `0027_pictionary_game.sql` Çiz Bakalım tablolarını ve RPC fonksiyonlarını ekler; `0028_pictionary_turn_idempotency.sql` eşzamanlı tur bitirme isteklerinin sonraki turları atlamasını engeller.
+4. Migration'lar Realtime yayın tablolarını kendileri ekler. Supabase Database → Publications bölümünden `rooms`, `room_players`, `game_sessions`, `quiz_scores` ve `charades_scores`, `drawing_strokes`, `drawing_scores` ve `drawing_guesses` tablolarının `supabase_realtime` içinde bulunduğunu doğrula. `0015` migrasyonu özellikle `charades_scores` değişikliklerini canlı yayına ekler; böylece doğru/yanlış cevap puanı diğer telefonlarda anında güncellenir.
 5. Project Settings → API bölümünden Project URL ve publishable/anon key değerlerini al.
 6. Bu iki değeri Flutter derlemesine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` olarak aktar.
 
@@ -45,7 +32,7 @@ Supabase projesinin SQL Editor bölümünde dosyaları sırayla çalıştır:
 - Oyuncu istemcisi her 15 saniyede heartbeat gönderir; 60 saniyelik zaman aşımından sonra çevrimdışı sayılır.
 - Uygulama arka plandan döndüğünde istemci heartbeat gönderip oyun durumunu yeniden sorgular. Aynı anonim Auth oturumu korunuyorsa `join_room` mevcut oyuncunun bağlantısını tekrar etkinleştirir ve devam eden/bitmiş oyuna geri dönmesini sağlar. Yeni oyuncular başlamış oyuna katılamaz.
 - Oda sahibi çevrimdışı olursa heartbeat gönderen aktif oyunculardan en erken katılan kişiye host yetkisi aktarılır.
-- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Tüm aktif oyuncular oy verdiğinde herhangi bir oda üyesi sonucu güvenli biçimde sonuçlandırabilir; hostun çevrimiçi olması gerekmez. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan turu Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
+- Gizli Kimlik oylaması sırasında bağlantısı kesilen oyuncular pasifleştirilir ve bu oyuncuların oyları hesaba katılmaz. Tüm aktif oyuncular oy verdiğinde herhangi bir oda üyesi sonucu güvenli biçimde sonuçlandırabilir; hostun çevrimiçi olması gerekmez. Anlat Bakalım'da bağlantısı kesilen oyuncuların sırası atlanır ve oyun kalan aktif oyuncu sayısına göre tamamlanır. Süresi dolan Anlat Bakalım ve Hızlı Quiz turlarını Supabase Cron, her 10 saniyede bir çalışan veritabanı göreviyle istemcilerden bağımsız ilerletir. Çiz Bakalım'da süre bitişi şu an bağlı istemcilerin güvenli tur bitirme RPC çağrısıyla ilerler; tüm istemciler koparsa otomatik ilerleme garantisi yoktur. Hızlı Quiz soruları da 15 saniyelik süre sonunda aynı şekilde otomatik ilerler; hostun manuel geçiş RPC'si erken veya çift geçişe izin vermez. Aktif istemciler için kurtarma RPC'si de bulunur; host manuel tur bitirme yetkisini korur. Veritabanı satır kilidi aynı turun birden fazla kez ilerletilmesini önler.
 
 ## Zamanlayıcıyı doğrulama
 
@@ -72,4 +59,4 @@ limit 10;
 
 ## Mevcut durum
 
-Flutter istemcisi Supabase Auth, RPC ve Realtime bağlantılarını içerir. Ancak bu migration'lar henüz gerçek bir Supabase projesinde çalıştırılıp uçtan uca doğrulanmadı. Gerçek cihaz testi için önce bu kurulumun yapılması gerekir.
+Flutter istemcisi Supabase Auth, RPC ve Realtime bağlantılarını içerir. `setup_all.sql` yeni ve boş proje için tüm kurulum SQL'ini birleştirir. SQL dosyası henüz gerçek bir Supabase projesinde çalıştırılıp uçtan uca doğrulanmadı; önce ayrı bir test projesinde denenmelidir.

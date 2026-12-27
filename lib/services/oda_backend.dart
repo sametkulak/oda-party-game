@@ -338,6 +338,8 @@ class OdaBackend {
   static Future<void> startRoom(String roomId, {String? gameKey, String charadesDifficulty = 'mixed'}) async {
     if (gameKey == 'charades') {
       await client.rpc('start_charades_game', params: {'p_room_id': roomId, 'p_difficulty': charadesDifficulty});
+    } else if (gameKey == 'pictionary') {
+      await client.rpc('start_pictionary_game', params: {'p_room_id': roomId});
     } else {
       await client.rpc('start_room', params: {'p_room_id': roomId});
     }
@@ -402,6 +404,154 @@ class OdaBackend {
             column: 'room_id',
             value: roomId,
           ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
+
+  static Future<Map<String, dynamic>> fetchPictionaryState(String roomId) async {
+    final result = await client.rpc(
+      'get_my_pictionary_state',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<void> savePictionaryStroke({
+    required String roomId,
+    required List<Map<String, double>> points,
+    required String color,
+    required double width,
+    bool isEraser = false,
+  }) async {
+    await client.rpc('save_pictionary_stroke', params: {
+      'p_room_id': roomId,
+      'p_points': points,
+      'p_color': color,
+      'p_width': width,
+      'p_is_eraser': isEraser,
+    });
+  }
+
+  static Future<Map<String, dynamic>> submitPictionaryGuess({
+    required String roomId,
+    required String guess,
+  }) async {
+    final result = await client.rpc('submit_pictionary_guess', params: {
+      'p_room_id': roomId,
+      'p_guess': guess,
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<void> finishPictionaryTurn(
+    String roomId, {
+    required int expectedTurnNumber,
+  }) async {
+    await client.rpc('finish_pictionary_turn', params: {
+      'p_room_id': roomId,
+      'p_expected_turn_number': expectedTurnNumber,
+    });
+  }
+
+  static Future<void> clearPictionaryCanvas(String roomId) async {
+    await client.rpc('clear_pictionary_canvas', params: {'p_room_id': roomId});
+  }
+
+  static Future<void> undoPictionaryStroke(String roomId) async {
+    await client.rpc('undo_pictionary_stroke', params: {'p_room_id': roomId});
+  }
+
+  static Future<void> broadcastPictionaryPreview({
+    required RealtimeChannel channel,
+    required int turnNumber,
+    required String userId,
+    required List<Map<String, double>> points,
+    required String color,
+    required double width,
+  }) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'stroke_preview',
+        payload: {
+          'turn_number': turnNumber,
+          'user_id': userId,
+          'points': points,
+          'color': color,
+          'width': width,
+        },
+      );
+    } catch (_) {
+      // A dropped preview must never interrupt local drawing.
+    }
+  }
+
+  static Future<void> broadcastPictionaryStrokeEnd(
+    RealtimeChannel channel,
+    String userId,
+    int turnNumber,
+  ) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'stroke_end',
+        payload: {'user_id': userId, 'turn_number': turnNumber},
+      );
+    } catch (_) {
+      // The persisted stroke remains the source of truth.
+    }
+  }
+
+  static RealtimeChannel watchPictionary(
+    String roomId,
+    void Function() onChanged, {
+    required void Function(Map<String, dynamic>) onStrokePreview,
+    required void Function(Map<String, dynamic>) onStrokeEnd,
+  }) {
+    return client
+        .channel('oda-pictionary-$roomId')
+        .onBroadcast(
+          event: 'stroke_preview',
+          callback: (payload) => onStrokePreview(
+            Map<String, dynamic>.from(payload['payload'] is Map
+                ? payload['payload'] as Map
+                : payload),
+          ),
+        )
+        .onBroadcast(
+          event: 'stroke_end',
+          callback: (payload) => onStrokeEnd(
+            Map<String, dynamic>.from(payload['payload'] is Map
+                ? payload['payload'] as Map
+                : payload),
+          ),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'room_id', value: roomId),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'drawing_strokes',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'room_id', value: roomId),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'drawing_scores',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'room_id', value: roomId),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'drawing_guesses',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'room_id', value: roomId),
           callback: (_) => onChanged(),
         )
         .subscribe();
