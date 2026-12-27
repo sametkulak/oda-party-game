@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -24,14 +25,17 @@ class ArenaScreen extends StatefulWidget {
 
 class _ArenaPlayer {
   _ArenaPlayer(this.id, this.name, this.x, this.y, this.colorIndex,
-      {this.eliminated = false, this.reason})
+      {this.eliminated = false, this.reason, this.lives = 3})
       : targetX = x, targetY = y;
   final String id;
   final String name;
   final int colorIndex;
   double x, y, targetX, targetY;
-  bool eliminated, jumping = false, connected = true;
+  bool eliminated, jumping = false, connected = true, moving = false;
+  int lives;
+  double facingX = 1;
   String? reason;
+  DateTime? damagedAt;
   DateTime jumpUntil = DateTime.fromMillisecondsSinceEpoch(0);
 }
 
@@ -41,6 +45,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   final Set<String> _eliminating = {};
   final Set<LogicalKeyboardKey> _keys = {};
   final FocusNode _focusNode = FocusNode();
+  final Map<String, DateTime> _nextDamageAt = {};
+  ui.Image? _characterAtlas;
   late final AnimationController _ticker;
   late final RoomPresenceService _presence;
   RealtimeChannel? _channel;
@@ -60,6 +66,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _isHost = widget.isHost;
+    _loadCharacterAtlas();
     _presence = RoomPresenceService(
       roomId: widget.roomId,
       initialIsHost: widget.isHost,
@@ -84,6 +91,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     _ticker.removeListener(_onFrame);
     _ticker.dispose();
     _focusNode.dispose();
+    _characterAtlas?.dispose();
     final channel = _channel;
     if (channel != null) OdaBackend.leaveChannel(channel);
     super.dispose();
@@ -96,6 +104,22 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
 
   double _safeRadius(double seconds) =>
       0.48 - 0.455 * (seconds / 112).clamp(0.0, 1.0).toDouble();
+
+  Future<void> _loadCharacterAtlas() async {
+    try {
+      final data = await rootBundle.load('assets/arena/characters.webp');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) {
+        frame.image.dispose();
+        return;
+      }
+      setState(() => _characterAtlas = frame.image);
+    } catch (_) {
+      // Keep the vector fallback if the sprite atlas cannot be loaded.
+    }
+  }
 
   Future<void> _load() async {
     if (_refreshBusy) return;
@@ -117,12 +141,16 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
             (row['spawn_y'] as num?)?.toDouble() ?? .5,
             (row['color_index'] as num?)?.toInt() ?? 0,
             eliminated: row['is_eliminated'] == true,
+            lives: (row['lives'] as num?)?.toInt() ?? 3,
             reason: row['elimination_reason']?.toString(),
           );
           _players[id]!.connected = row['is_connected'] != false;
         } else {
           existing.eliminated = row['is_eliminated'] == true;
           existing.connected = row['is_connected'] != false;
+          final nextLives = (row['lives'] as num?)?.toInt() ?? existing.lives;
+          if (nextLives < existing.lives) existing.damagedAt = DateTime.now();
+          existing.lives = nextLives;
           existing.reason = row['elimination_reason']?.toString();
         }
       }
@@ -158,6 +186,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     if (x == null || y == null) return;
     p.targetX = x.clamp(0.0, 1.0).toDouble();
     p.targetY = y.clamp(0.0, 1.0).toDouble();
+    p.moving = (p.targetX - p.x).abs() + (p.targetY - p.y).abs() > .003;
+    if ((p.targetX - p.x).abs() > .002) p.facingX = (p.targetX - p.x).sign;
     p.jumping = data['jumping'] == true;
   }
 
@@ -175,6 +205,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       if (_keys.contains(LogicalKeyboardKey.keyS) || _keys.contains(LogicalKeyboardKey.arrowDown)) move = Offset(move.dx, move.dy + 1);
       if (move.distance > 1) move = move / move.distance;
       final jumping = now.isBefore(own.jumpUntil);
+      own.moving = move.distance > .04;
+      if (move.dx.abs() > .02) own.facingX = move.dx.sign;
       final speed = .34 * (jumping ? 1.28 : 1);
       own.x = (own.x + move.dx * speed * dt).clamp(.025, .975).toDouble();
       own.y = (own.y + move.dy * speed * dt).clamp(.035, .965).toDouble();
@@ -183,8 +215,12 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     }
     for (final p in _players.values) {
       if (p.id == _myId || p.eliminated) continue;
-      p.x += (p.targetX - p.x) * math.min(1.0, dt * 13).toDouble();
-      p.y += (p.targetY - p.y) * math.min(1.0, dt * 13).toDouble();
+      final dx = p.targetX - p.x;
+      final dy = p.targetY - p.y;
+      p.moving = dx.abs() + dy.abs() > .002;
+      if (dx.abs() > .001) p.facingX = dx.sign;
+      p.x += dx * math.min(1.0, dt * 13).toDouble();
+      p.y += dy * math.min(1.0, dt * 13).toDouble();
     }
     if (_isHost && _phase == 'playing' && now.difference(_lastEliminationCheck).inMilliseconds >= 180) {
       _lastEliminationCheck = now;
@@ -225,19 +261,32 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       final aspect = _arenaAspectRatio;
       final dx = (p.x - .5) * (aspect >= 1 ? aspect : 1.0);
       final dy = (p.y - .5) * (aspect >= 1 ? 1.0 : 1.0 / aspect);
-      if (math.sqrt(dx * dx + dy * dy) > radius) {
+      if (math.sqrt(dx * dx + dy * dy) > radius && _damageReady(p.id)) {
         _eliminate(p, 'Güvenli alanın dışında kaldı');
-      } else if (_onDangerTile(p, seconds)) {
+      } else if (_onDangerTile(p, seconds) && _damageReady(p.id)) {
         _eliminate(p, 'Zemin çöktü');
       }
     }
   }
 
+  bool _damageReady(String playerId) {
+    final next = _nextDamageAt[playerId];
+    return next == null || !DateTime.now().isBefore(next);
+  }
+
   Future<void> _eliminate(_ArenaPlayer p, String reason) async {
     if (!_isHost || _eliminating.contains(p.id)) return;
     _eliminating.add(p.id);
+    if (reason != 'Bağlantısı kesildi') {
+      _nextDamageAt[p.id] = DateTime.now().add(const Duration(milliseconds: 2500));
+    }
     try {
-      await OdaBackend.eliminateArenaPlayer(roomId: widget.roomId, targetId: p.id, reason: reason);
+      final result = await OdaBackend.eliminateArenaPlayer(
+        roomId: widget.roomId, targetId: p.id, reason: reason,
+      );
+      p.lives = (result['lives_remaining'] as num?)?.toInt() ?? p.lives;
+      p.eliminated = result['is_eliminated'] == true;
+      if (result['changed'] == true) p.damagedAt = DateTime.now();
       await _load();
     } catch (_) {
       // Realtime refresh will retry the authoritative state.
@@ -313,8 +362,10 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
                 '${(_remaining ~/ 60).toString().padLeft(2, '0')}:${(_remaining % 60).toString().padLeft(2, '0')}',
                 color: const Color(0xFFFFC857)),
               const SizedBox(width: 8),
-              _HudPill(icon: Icons.favorite_rounded, label: '$_alive / ${_players.length}',
+              _HudPill(icon: Icons.groups_rounded, label: '$_alive / ${_players.length}',
                 color: const Color(0xFF68E0B2)),
+              const SizedBox(width: 8),
+              _LivesPill(lives: own?.lives ?? 3),
               const Spacer(),
               if (_isHost && !finished) const Text('OYUN YÖNETİCİSİ',
                 style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54, fontWeight: FontWeight.bold)),
@@ -323,7 +374,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               child: AspectRatio(aspectRatio: compact ? 1.18 : 1.42,
                 child: RepaintBoundary(child: CustomPaint(
                   painter: _ArenaPainter(players: _players.values.toList(), startedAt: _startedAt,
-                    seed: _seed, repaint: _ticker),
+                    seed: _seed, spriteSheet: _characterAtlas, repaint: _ticker),
                   child: const SizedBox.expand(),
                 )),
               ),
@@ -382,6 +433,28 @@ class _HudPill extends StatelessWidget {
   );
 }
 
+class _LivesPill extends StatelessWidget {
+  const _LivesPill({required this.lives});
+  final int lives;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xFF25223D),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: const Color(0xFFFF7188).withValues(alpha: .32)),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < 3; i++) ...[
+        Icon(Icons.favorite_rounded, size: 15,
+          color: i < lives ? const Color(0xFFFF7188) : Colors.white24),
+        if (i < 2) const SizedBox(width: 3),
+      ],
+    ]),
+  );
+}
+
 class _Joystick extends StatelessWidget {
   const _Joystick({required this.value, required this.enabled, required this.onStart, required this.onMove, required this.onEnd});
   final Offset value;
@@ -430,11 +503,12 @@ class _JumpButton extends StatelessWidget {
 }
 
 class _ArenaPainter extends CustomPainter {
-  _ArenaPainter({required this.players, required this.startedAt, required this.seed, required Listenable repaint})
-      : super(repaint: repaint);
+  _ArenaPainter({required this.players, required this.startedAt, required this.seed,
+    required this.spriteSheet, required Listenable repaint}) : super(repaint: repaint);
   final List<_ArenaPlayer> players;
   final DateTime? startedAt;
   final int seed;
+  final ui.Image? spriteSheet;
   static const int columns = 8, rows = 6;
 
   double get elapsed => startedAt == null ? 0 :
@@ -493,7 +567,7 @@ class _ArenaPainter extends CustomPainter {
       ..style = PaintingStyle.stroke..strokeWidth = 5);
 
     for (final player in players) {
-      _drawPlayer(canvas, arena, player, t);
+      _drawPlayer(canvas, arena, player, t, spriteSheet);
     }
   }
 
@@ -510,7 +584,7 @@ class _ArenaPainter extends CustomPainter {
     canvas.drawLine(center + Offset(r, -r), center + Offset(-r, r), p);
   }
 
-  void _drawPlayer(Canvas canvas, Rect arena, _ArenaPlayer player, double t) {
+  void _drawPlayer(Canvas canvas, Rect arena, _ArenaPlayer player, double t, ui.Image? atlas) {
     final point = Offset(arena.left + player.x * arena.width, arena.top + player.y * arena.height);
     final bob = player.jumping ? -math.sin(t * 12 + player.colorIndex) * 7 - 8 :
       math.sin(t * 8 + player.colorIndex) * 2;
@@ -548,7 +622,7 @@ class _ArenaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ArenaPainter old) =>
-    old.players != players || old.startedAt != startedAt || old.seed != seed;
+    old.players != players || old.startedAt != startedAt || old.seed != seed || old.spriteSheet != spriteSheet;
 }
 
 class _ResultPanel extends StatelessWidget {
