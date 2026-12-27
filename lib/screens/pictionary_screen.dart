@@ -38,7 +38,9 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
   int? _activePointer;
   int? _lastTurnNumber;
   List<Offset> _draft = const [];
+  int _draftStrokeId = 0;
   Map<String, dynamic>? _remoteDraft;
+  final List<Map<String, dynamic>> _completedRemoteDrafts = [];
   DateTime _lastPreviewAt = DateTime.fromMillisecondsSinceEpoch(0);
   String? _error;
 
@@ -82,7 +84,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool clearSavedDraft = false}) async {
+  Future<void> _load({int? clearDraftStrokeId}) async {
     if (_fetching) return;
     _fetching = true;
     try {
@@ -96,14 +98,18 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
         _activePointer = null;
         _isDrawing = false;
         _draft = const [];
+        _draftStrokeId++;
         _remoteDraft = null;
+        _completedRemoteDrafts.clear();
         _remaining = 60;
       }
       setState(() {
         _state = value;
         _loading = false;
         _error = null;
-        if (clearSavedDraft) _draft = const [];
+        if (clearDraftStrokeId != null && _draftStrokeId == clearDraftStrokeId) {
+          _draft = const [];
+        }
       });
       _tick();
     } catch (_) {
@@ -179,7 +185,23 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
   void _onStrokeEnd(Map<String, dynamic> payload) {
     if (!mounted || payload['user_id'] == _state?['my_user_id']) return;
     if (payload['turn_number'] != _state?['turn_number']) return;
-    setState(() => _remoteDraft = null);
+    final completed = _remoteDraft;
+    if (completed == null || completed['user_id'] != payload['user_id']) return;
+    setState(() {
+      _completedRemoteDrafts.add(completed);
+      _remoteDraft = null;
+    });
+    unawaited(_refreshAfterRemoteStroke(completed));
+  }
+
+  Future<void> _refreshAfterRemoteStroke(Map<String, dynamic> completed) async {
+    while (mounted && _fetching) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    setState(() => _completedRemoteDrafts.remove(completed));
   }
 
   void _broadcastDraftPreview() {
@@ -217,7 +239,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     }).toList();
     final color = _eraser ? '#FFFFFF' : _selectedColor;
     final eraser = _eraser;
-    final draft = _draft;
+    final strokeId = _draftStrokeId;
     final turnNumber = _state?['turn_number'] as int?;
     final userId = _state?['my_user_id'] as String?;
     // Keep the local preview visible while the stroke is being persisted.
@@ -233,7 +255,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       if (_channel != null && turnNumber != null && userId != null) {
         await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
       }
-      await _load(clearSavedDraft: true);
+      await _load(clearDraftStrokeId: strokeId);
     } catch (error) {
       if (_channel != null && turnNumber != null && userId != null) {
         await OdaBackend.broadcastPictionaryStrokeEnd(_channel!, userId, turnNumber);
@@ -401,6 +423,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
                         _activePointer = event.pointer;
                         setState(() {
                           _isDrawing = true;
+                          _draftStrokeId++;
                           _draft = [event.localPosition];
                         });
                         _broadcastDraftPreview();
@@ -428,6 +451,7 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
                         painter: _PictionaryPainter(
                           strokes: strokes,
                           remoteDraft: _remoteDraft,
+                          completedRemoteDrafts: _completedRemoteDrafts,
                           draft: _draft,
                           draftColor: _eraser ? Colors.white : _color(_selectedColor),
                           draftWidth: _strokeWidth,
@@ -544,6 +568,7 @@ class _PictionaryPainter extends CustomPainter {
   _PictionaryPainter({
     required this.strokes,
     required this.remoteDraft,
+    required this.completedRemoteDrafts,
     required this.draft,
     required this.draftColor,
     required this.draftWidth,
@@ -552,6 +577,7 @@ class _PictionaryPainter extends CustomPainter {
 
   final List<Map<String, dynamic>> strokes;
   final Map<String, dynamic>? remoteDraft;
+  final List<Map<String, dynamic>> completedRemoteDrafts;
   final List<Offset> draft;
   final Color draftColor;
   final double draftWidth;
@@ -569,21 +595,26 @@ class _PictionaryPainter extends CustomPainter {
         colorParser(stroke['color'] as String? ?? '#171329'),
         (stroke['stroke_width'] as num? ?? 5).toDouble());
     }
-    final remote = remoteDraft;
-    if (remote != null) {
-      final raw = List<Map<String, dynamic>>.from(remote['points'] as List);
-      final remotePoints = raw.map((point) => Offset(
-        (point['x'] as num).toDouble() * size.width,
-        (point['y'] as num).toDouble() * size.height,
-      )).toList();
-      _draw(
-        canvas,
-        remotePoints,
-        colorParser(remote['color'] as String? ?? '#171329'),
-        (remote['width'] as num? ?? 5).toDouble(),
-      );
+    for (final remote in completedRemoteDrafts) {
+      _drawRemote(canvas, size, remote);
     }
+    final remote = remoteDraft;
+    if (remote != null) _drawRemote(canvas, size, remote);
     _draw(canvas, draft, draftColor, draftWidth);
+  }
+
+  void _drawRemote(Canvas canvas, Size size, Map<String, dynamic> remote) {
+    final raw = List<Map<String, dynamic>>.from(remote['points'] as List);
+    final remotePoints = raw.map((point) => Offset(
+      (point['x'] as num).toDouble() * size.width,
+      (point['y'] as num).toDouble() * size.height,
+    )).toList();
+    _draw(
+      canvas,
+      remotePoints,
+      colorParser(remote['color'] as String? ?? '#171329'),
+      (remote['width'] as num? ?? 5).toDouble(),
+    );
   }
 
   void _draw(Canvas canvas, List<Offset> points, Color color, double width) {
@@ -609,6 +640,7 @@ class _PictionaryPainter extends CustomPainter {
   bool shouldRepaint(covariant _PictionaryPainter oldDelegate) =>
       oldDelegate.strokes != strokes ||
       oldDelegate.remoteDraft != remoteDraft ||
+      oldDelegate.completedRemoteDrafts != completedRemoteDrafts ||
       oldDelegate.draft != draft ||
       oldDelegate.draftColor != draftColor ||
       oldDelegate.draftWidth != draftWidth;
