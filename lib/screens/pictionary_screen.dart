@@ -155,7 +155,9 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     final size = _canvasSize;
     final state = _state;
     if (channel == null || size == null || state == null ||
-        size.width <= 0 || size.height <= 0 || _draft.isEmpty) return;
+        size.width <= 0 || size.height <= 0 || _draft.isEmpty) {
+      return;
+    }
     final now = DateTime.now();
     if (now.difference(_lastPreviewAt).inMilliseconds < 45) return;
     _lastPreviewAt = now;
