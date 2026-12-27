@@ -2,16 +2,6 @@ name: ODA Test Pages Deploy
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/ciz-bakalim
-    paths:
-      - "lib/**"
-      - "test/**"
-      - "pubspec.yaml"
-      - "assets/**"
-      - "web/**"
-      - ".github/workflows/oda-test-pages.yml"
 
 permissions:
   contents: read
