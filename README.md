@@ -41,7 +41,8 @@ ODA, iOS ve Android kullanıcılarının aynı internet odasında birlikte oynay
 - [x] Anlat Bakalım için iki takımlı, 60 saniyelik turlar, iki tur sonunda bitiş ve sunucu tarafında puanlama
 - [x] Anlat Bakalım kelime havuzunu 1.000 karta genişletme ve kolay/orta/zor seçimi
 - [x] Çiz Bakalım: 2–8 oyunculu gerçek zamanlı çizim/tahmin oyunu ve 200 kelimelik havuz
-- [x] ODA Arena: 2–8 oyunculu animasyonlu 2D hayatta kalma arenası, joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
+- [x] ODA Arena: 2–8 oyunculu, 3D karakter sprite'ları ve detaylı animasyonlu arena, joystick/WASD kontrolü, zıplama, daralan güvenli alan ve çöken zeminler
+- [x] Oyuncu başına 3 can, hasar sonrası 2,5 saniye koruma ve son can bittiğinde eleme
 - [x] Arena hareketlerini Supabase Realtime Broadcast ile senkronize etme; eleme ve kazanan kararını sunucu RPC'lerinde tutma
 - [ ] Web sürümünün GitHub Pages üzerinde ilk yayını ve tarayıcı testi\n- [ ] Anlat Bakalım için gerçek cihazlarda oyun testi
 - [ ] Gerçek cihazlarda uçtan uca test
@@ -86,6 +87,7 @@ Supabase bilgileri henüz eklenmediyse uygulama önizleme modunda açılır. Ger
    - `supabase/migrations/0033_arena_survival_game.sql`
    - `supabase/migrations/0034_arena_shared_hazard_seed.sql`
    - `supabase/migrations/0035_arena_disconnect_handling.sql`
+   - `supabase/migrations/0036_arena_three_lives.sql`
 4. Project Settings → API bölümünden Project URL ve publishable/anon anahtarını al.
 5. Uygulamayı şu parametrelerle çalıştır:
 
