@@ -812,11 +812,6 @@ class _ArenaPainter extends CustomPainter {
 
     // Feet and legs: layered highlights make the little heroes feel rounded.
     final footY = radius * 1.08;
-    final footPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [light, main, dark],
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      ).createShader(Rect.fromCenter(center: Offset.zero, width: radius * .9, height: radius * .7));
     for (var side = -1; side <= 1; side += 2) {
       final swing = player.moving ? stride * side * radius * .13 : 0.0;
       final legRect = Rect.fromCenter(
