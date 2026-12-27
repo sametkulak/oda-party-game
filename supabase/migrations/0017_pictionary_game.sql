@@ -233,7 +233,10 @@ begin
   if s.state->>'current_drawer_id'<>auth.uid()::text then raise exception 'drawer_only'; end if;
   if now()>(s.state->>'turn_ends_at')::timestamptz then raise exception 'turn_expired'; end if;
   if jsonb_typeof(p_points)<>'array' or jsonb_array_length(p_points) not between 1 and 4000 then raise exception 'invalid_stroke_points'; end if;
-  if p_color !~ '^#[0-9A-Fa-f]{6}  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
+  if p_color !~ '^#[0-9A-Fa-f]{6}$' or p_width<1 or p_width>32 then
+    raise exception 'invalid_stroke_style';
+  end if;
+  insert into public.drawing_strokes(room_id,turn_number,user_id,points,color,stroke_width,is_eraser)
   values(p_room_id,(s.state->>'turn_number')::integer,auth.uid(),p_points,p_color,p_width,p_is_eraser)
   returning id into v_id;
   return v_id;
