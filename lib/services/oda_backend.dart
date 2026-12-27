@@ -445,8 +445,14 @@ class OdaBackend {
     return Map<String, dynamic>.from(result as Map);
   }
 
-  static Future<void> finishPictionaryTurn(String roomId) async {
-    await client.rpc('finish_pictionary_turn', params: {'p_room_id': roomId});
+  static Future<void> finishPictionaryTurn(
+    String roomId, {
+    required int expectedTurnNumber,
+  }) async {
+    await client.rpc('finish_pictionary_turn', params: {
+      'p_room_id': roomId,
+      'p_expected_turn_number': expectedTurnNumber,
+    });
   }
 
   static Future<void> clearPictionaryCanvas(String roomId) async {
