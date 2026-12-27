@@ -4440,15 +4440,15 @@ do $$
 begin
   alter publication supabase_realtime add table public.drawing_strokes;
 exception when duplicate_object then null;
-end $;
+end $$;
 do $ begin
   alter publication supabase_realtime add table public.drawing_scores;
 exception when duplicate_object then null;
-end $;
+end $$;
 do $ begin
   alter publication supabase_realtime add table public.drawing_guesses;
 exception when duplicate_object then null;
-end $;
+end $$;
 
 -- Keep the shared room-creation RPC compatible with the new game key and
 -- enforce the Pictionary-specific 2-8 player limit on the server.
