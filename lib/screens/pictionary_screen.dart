@@ -137,7 +137,12 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
     if (_busy || _state?['phase'] != 'playing') return;
     setState(() => _busy = true);
     try {
-      await OdaBackend.finishPictionaryTurn(widget.roomId);
+      final expectedTurn = _state?['turn_number'] as int?;
+      if (expectedTurn == null) return;
+      await OdaBackend.finishPictionaryTurn(
+        widget.roomId,
+        expectedTurnNumber: expectedTurn,
+      );
       await _load();
     } catch (error) {
       final message = error.toString();
@@ -258,7 +263,13 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
           SnackBar(content: Text('Doğru bildin! +$points puan 🎉')),
         );
         if (result['all_guessed'] == true) {
-          await OdaBackend.finishPictionaryTurn(widget.roomId);
+          final expectedTurn = _state?['turn_number'] as int?;
+          if (expectedTurn != null) {
+            await OdaBackend.finishPictionaryTurn(
+              widget.roomId,
+              expectedTurnNumber: expectedTurn,
+            );
+          }
         }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
