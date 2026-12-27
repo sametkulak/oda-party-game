@@ -412,7 +412,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_error != null && _players.isEmpty) {
-      return Scaffold(appBar: AppBar(title: const Text('ODA ARENA')),
+      return Scaffold(appBar: AppBar(title: const Text('SAKU ARENA')),
         body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!), const SizedBox(height: 12),
           FilledButton(onPressed: _load, child: const Text('Yeniden dene')),
@@ -426,7 +426,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            widget.practice ? '🏝️ ODA ARENA • ANTRENMAN' : '🏝️ ODA ARENA',
+            widget.practice ? '🏝️ SAKU ARENA • ANTRENMAN' : '🏝️ SAKU ARENA',
             style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1),
           ),
           actions: [
