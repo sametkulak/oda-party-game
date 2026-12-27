@@ -51,7 +51,7 @@ jobs:
               data["name"] = "SAKU"
               data["short_name"] = "SAKU"
               data["description"] = "Tarayıcıda oynanan çok oyunculu parti oyunları"
-              manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n")
+              manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
           PY
       - name: Install packages
         run: flutter pub get
