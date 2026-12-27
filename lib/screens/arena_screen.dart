@@ -88,12 +88,12 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   }
 
   double get _elapsed => _startedAt == null ? 0 :
-      math.max(0, _now.difference(_startedAt!).inMilliseconds / 1000);
-  int get _remaining => math.max(0, _durationSeconds - _elapsed.floor());
+      math.max(0, _now.difference(_startedAt!).inMilliseconds / 1000).toDouble();
+  int get _remaining => math.max(0, _durationSeconds - _elapsed.floor()).toInt();
   int get _alive => _players.values.where((p) => !p.eliminated).length;
 
   double _safeRadius(double seconds) =>
-      0.48 - 0.37 * (seconds / 92).clamp(0.0, 1.0);
+      0.48 - 0.37 * (seconds / 92).clamp(0.0, 1.0).toDouble();
 
   Future<void> _load() async {
     if (_refreshBusy) return;
@@ -152,14 +152,14 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     final x = (data['x'] as num?)?.toDouble();
     final y = (data['y'] as num?)?.toDouble();
     if (x == null || y == null) return;
-    p.targetX = x.clamp(0.0, 1.0);
-    p.targetY = y.clamp(0.0, 1.0);
+    p.targetX = x.clamp(0.0, 1.0).toDouble();
+    p.targetY = y.clamp(0.0, 1.0).toDouble();
     p.jumping = data['jumping'] == true;
   }
 
   void _onFrame() {
     final now = DateTime.now();
-    final dt = (now.difference(_lastFrameAt).inMicroseconds / 1000000).clamp(0.0, .05);
+    final dt = (now.difference(_lastFrameAt).inMicroseconds / 1000000).clamp(0.0, .05).toDouble();
     _lastFrameAt = now;
     _now = now;
     final own = _players[_myId];
@@ -172,15 +172,15 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       if (move.distance > 1) move = move / move.distance;
       final jumping = now.isBefore(own.jumpUntil);
       final speed = .34 * (jumping ? 1.28 : 1);
-      own.x = (own.x + move.dx * speed * dt).clamp(.025, .975);
-      own.y = (own.y + move.dy * speed * dt).clamp(.035, .965);
+      own.x = (own.x + move.dx * speed * dt).clamp(.025, .975).toDouble();
+      own.y = (own.y + move.dy * speed * dt).clamp(.035, .965).toDouble();
       own.jumping = jumping;
       _sendMove(own, now);
     }
     for (final p in _players.values) {
       if (p.id == _myId || p.eliminated) continue;
-      p.x += (p.targetX - p.x) * math.min(1, dt * 13);
-      p.y += (p.targetY - p.y) * math.min(1, dt * 13);
+      p.x += (p.targetX - p.x) * math.min(1.0, dt * 13).toDouble();
+      p.y += (p.targetY - p.y) * math.min(1.0, dt * 13).toDouble();
     }
     if (_isHost && _phase == 'playing' && now.difference(_lastEliminationCheck).inMilliseconds >= 180) {
       _lastEliminationCheck = now;
@@ -205,8 +205,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
 
   bool _onDangerTile(_ArenaPlayer p, double seconds) {
     if (seconds % 12 < 9 || p.jumping) return false;
-    final col = (p.x * _columns).floor().clamp(0, _columns - 1);
-    final row = (p.y * _rows).floor().clamp(0, _rows - 1);
+    final col = (p.x * _columns).floor().clamp(0, _columns - 1).toInt();
+    final row = (p.y * _rows).floor().clamp(0, _rows - 1).toInt();
     return _dangerCells((seconds ~/ 12).toInt()).contains(row * _columns + col);
   }
 
@@ -426,7 +426,7 @@ class _ArenaPainter extends CustomPainter {
   static const int columns = 8, rows = 6;
 
   double get elapsed => startedAt == null ? 0 :
-      math.max(0, DateTime.now().difference(startedAt!).inMilliseconds / 1000);
+      math.max(0, DateTime.now().difference(startedAt!).inMilliseconds / 1000).toDouble();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -467,13 +467,13 @@ class _ArenaPainter extends CustomPainter {
           canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(5)),
             Paint()..color = const Color(0xAAFFD166)..style = PaintingStyle.stroke..strokeWidth = 3);
         } else if (isDanger && active) {
-          _drawCross(canvas, rect.center, math.min(tileW, tileH) * .24);
+          _drawCross(canvas, rect.center, math.min(tileW, tileH).toDouble() * .24);
         }
       }
     }
 
-    final safeRadius = (.48 - .37 * (t / 92).clamp(0.0, 1.0)) *
-      math.min(arena.width, arena.height);
+    final safeRadius = (.48 - .37 * (t / 92).clamp(0.0, 1.0).toDouble()) *
+      math.min(arena.width, arena.height).toDouble();
     canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFF9EF3DB).withValues(alpha: .075));
     canvas.drawCircle(arena.center, safeRadius, Paint()..color = const Color(0xFFB9FFE9).withValues(alpha: .9)
       ..style = PaintingStyle.stroke..strokeWidth = 2.3);
@@ -502,7 +502,7 @@ class _ArenaPainter extends CustomPainter {
     final point = Offset(arena.left + player.x * arena.width, arena.top + player.y * arena.height);
     final bob = player.jumping ? -math.sin(t * 12 + player.colorIndex) * 7 - 8 :
       math.sin(t * 8 + player.colorIndex) * 2;
-    final radius = math.min(arena.width / 24, arena.height / 16);
+    final radius = math.min(arena.width / 24, arena.height / 16).toDouble();
     final color = _arenaColors[player.colorIndex % _arenaColors.length];
     canvas.drawOval(Rect.fromCenter(center: point + Offset(0, radius * .9 + (player.jumping ? 7 : 2)),
       width: radius * 2.1, height: radius * .55), Paint()..color = Colors.black.withValues(alpha: .28));
