@@ -38,11 +38,25 @@ jobs:
           from pathlib import Path
           import json
           import re
+          import shutil
+
+          icon_source = Path("assets/brand/saku_icon.webp")
+          icon_dir = Path("web/icons")
+          icon_dir.mkdir(parents=True, exist_ok=True)
+          shutil.copyfile(icon_source, Path("web/favicon.webp"))
+          shutil.copyfile(icon_source, icon_dir / "saku-icon.webp")
 
           index = Path("web/index.html")
           if index.exists():
               html = index.read_text()
               html = re.sub(r"<title>.*?</title>", "<title>SAKU</title>", html, count=1, flags=re.S)
+              if "favicon.webp" not in html:
+                  html = html.replace(
+                      "</head>",
+                      '  <link rel="icon" type="image/webp" href="favicon.webp"/>\\n'
+                      '  <link rel="apple-touch-icon" href="icons/saku-icon.webp"/>\\n'
+                      '</head>',
+                  )
               index.write_text(html)
 
           manifest = Path("web/manifest.json")
@@ -51,7 +65,13 @@ jobs:
               data["name"] = "SAKU"
               data["short_name"] = "SAKU"
               data["description"] = "Tarayıcıda oynanan çok oyunculu parti oyunları"
-              manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+              data["icons"] = [{
+                  "src": "icons/saku-icon.webp",
+                  "sizes": "192x192",
+                  "type": "image/webp",
+                  "purpose": "any maskable",
+              }]
+              manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n")
           PY
       - name: Install packages
         run: flutter pub get
