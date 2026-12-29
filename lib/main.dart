@@ -381,13 +381,15 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 46, height: 46,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF9B7BFF), Color(0xFF6241D8)]),
-                    borderRadius: BorderRadius.circular(15),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: Image.asset(
+                    'assets/brand/saku_icon.webp',
+                    width: 46,
+                    height: 46,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
                   ),
-                  child: const Icon(Icons.groups_rounded, color: Colors.white, size: 27),
                 ),
                 const SizedBox(width: 12),
                 const Text('SAKU', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2)),
