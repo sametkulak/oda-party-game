@@ -12,6 +12,7 @@ import 'services/room_session_store.dart';
 import 'screens/charades_screen.dart';
 import 'screens/pictionary_screen.dart';
 import 'screens/arena_screen.dart';
+import 'screens/tombala_screen.dart';
 import 'utils/room_code.dart';
 
 Future<void> main() async {
@@ -64,6 +65,7 @@ const games = <String, String>{
   'Anlat Bakalım': 'charades',
   'Çiz Bakalım': 'pictionary',
   'SAKU Arena': 'arena',
+  'Tombala': 'tombala',
 };
 
 class HomeScreen extends StatefulWidget {
@@ -168,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 'Anlat Bakalım', child: Text('🎭  Anlat Bakalım')),
                   DropdownMenuItem(value: 'Çiz Bakalım', child: Text('🎨  Çiz Bakalım')),
                   DropdownMenuItem(value: 'SAKU Arena', child: Text('🏝️  SAKU Arena')),
+                  DropdownMenuItem(value: 'Tombala', child: Text('🎱  Tombala')),
                 ],
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
@@ -466,6 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _GameTile(icon: '🎭', title: 'Anlat Bakalım', subtitle: 'Takımın kelimeyi tahmin etsin', color: const Color(0xFF81513F), onTap: () { setState(() => _selectedGame = 'Anlat Bakalım'); _createRoom(); }),
             _GameTile(icon: '🎨', title: 'Çiz Bakalım', subtitle: 'Çiz, tahmin et ve puanları topla', color: const Color(0xFF386B8A), onTap: () { setState(() => _selectedGame = 'Çiz Bakalım'); _createRoom(); }),
             _GameTile(icon: '🏝️', title: 'SAKU Arena', subtitle: 'Herkes kaçsın, son kalan kazansın!', color: const Color(0xFF287C79), onTap: () { setState(() => _selectedGame = 'SAKU Arena'); _createRoom(); }),
+            _GameTile(icon: '🎱', title: 'Tombala', subtitle: 'Birinci çinko, ikinci çinko ve tombala!', color: const Color(0xFF8B5B36), onTap: () { setState(() => _selectedGame = 'Tombala'); _createRoom(); }),
             _GameTile(icon: '🎯', title: 'Arena Antrenmanı', subtitle: 'Tek başına gir, hareketleri ve tuzakları dene', color: const Color(0xFF9B633D), onTap: _startArenaPractice),
             const SizedBox(height: 24),
             Center(child: Text('1–20 oyuncu  •  Tarayıcıda oyna', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 12))),
@@ -681,6 +685,11 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
         (isPlaying || _room?.status == 'finished') &&
         _room?.gameKey == 'arena') {
       return ArenaScreen(roomId: widget.roomId!, isHost: isHost);
+    }
+    if (!_demo &&
+        (isPlaying || _room?.status == 'finished') &&
+        _room?.gameKey == 'tombala') {
+      return TombalaScreen(roomId: widget.roomId!, isHost: isHost);
     }
     return Scaffold(
       appBar: AppBar(
