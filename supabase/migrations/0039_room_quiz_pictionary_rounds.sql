@@ -745,7 +745,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 declare
   v_job record;
 begin
@@ -766,4 +766,4 @@ exception
   when others then
     raise warning 'Quick Quiz cron schedule was not changed: %', sqlerrm;
 end;
-$;
+$$;
