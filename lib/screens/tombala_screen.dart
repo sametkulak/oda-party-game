@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/oda_backend.dart';
+import '../services/room_presence.dart';
 import '../services/room_session_store.dart';
 
 class TombalaScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _TombalaScreenState extends State<TombalaScreen> {
   bool _busy = false;
   bool _loading = true;
   bool _isHost = false;
+  late final RoomPresenceService _presence;
   String? _error;
 
   static const _panel = Color(0xFF211D38);
@@ -35,6 +37,14 @@ class _TombalaScreenState extends State<TombalaScreen> {
   void initState() {
     super.initState();
     _isHost = widget.isHost;
+    _presence = RoomPresenceService(
+      roomId: widget.roomId,
+      initialIsHost: widget.isHost,
+      onHostChanged: (value) {
+        if (mounted) setState(() => _isHost = value);
+      },
+      onResumed: _load,
+    );
     _load();
     _channel = OdaBackend.watchTombala(widget.roomId, _load);
     _syncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
@@ -44,6 +54,7 @@ class _TombalaScreenState extends State<TombalaScreen> {
 
   @override
   void dispose() {
+    _presence.dispose();
     _syncTimer?.cancel();
     final channel = _channel;
     if (channel != null) OdaBackend.leaveChannel(channel);
@@ -72,6 +83,12 @@ class _TombalaScreenState extends State<TombalaScreen> {
     } finally {
       _fetching = false;
     }
+  }
+
+  Future<void> _returnHome() async {
+    await RoomSessionStore.clear();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Future<void> _drawNumber() async {
@@ -412,8 +429,11 @@ class _TombalaScreenState extends State<TombalaScreen> {
           _playersPanel(),
           const SizedBox(height: 16),
           if (finished)
-            const Text('Yeni bir tur için ana ekrana dönüp yeni Tombala odası oluşturabilirsiniz.',
-                textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 12)),
+            FilledButton.icon(
+              onPressed: _returnHome,
+              icon: const Icon(Icons.home_rounded),
+              label: const Text('ANA EKRANA DÖN'),
+            ),
         ],
       )),
     );
