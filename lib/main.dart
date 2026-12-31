@@ -1040,19 +1040,18 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
   int _remaining = 15;
   bool _loading = true;
   bool _busy = false;
-  bool _isHost = false;
+  bool _refreshing = false;
+  Duration _serverClockOffset = Duration.zero;
+  DateTime _lastExpiryRefreshAt = DateTime.fromMillisecondsSinceEpoch(0);
   late final RoomPresenceService _presence;
 
   @override
   void initState() {
     super.initState();
-    _isHost = widget.isHost;
     _presence = RoomPresenceService(
       roomId: widget.roomId,
       initialIsHost: widget.isHost,
-      onHostChanged: (value) {
-        if (mounted) setState(() => _isHost = value);
-      },
+      onHostChanged: (_) {},
       onResumed: _load,
     );
     _load();
@@ -1073,18 +1072,51 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
     if (q == null || _status != 'playing') return;
     final start = DateTime.tryParse(q['question_started_at'] as String? ?? '');
     if (start == null) return;
+
+    // Align every device countdown to the timestamp returned by Supabase.
+    final serverNow = DateTime.now().add(_serverClockOffset);
     final duration = q['duration_seconds'] as int? ?? 15;
-    final left = (duration - DateTime.now().difference(start.toLocal()).inMilliseconds / 1000).ceil().clamp(0, duration).toInt();
-    if (left != _remaining && mounted) setState(() => _remaining = left);
+    final left = (duration -
+        serverNow.difference(start.toLocal()).inMilliseconds / 1000)
+        .ceil().clamp(0, duration).toInt();
+
+    if (left != _remaining && mounted) {
+      setState(() => _remaining = left);
+    }
+
+    // Realtime is the primary transition signal. This low-frequency poll is a
+    // recovery path for a client that misses a Realtime event after expiry.
+    final now = DateTime.now();
+    if (left == 0 &&
+        !_refreshing &&
+        !_busy &&
+        now.difference(_lastExpiryRefreshAt) >= const Duration(seconds: 1)) {
+      _lastExpiryRefreshAt = now;
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final status = await OdaBackend.fetchRoomStatus(widget.roomId);
       final scores = await OdaBackend.fetchQuizScores(widget.roomId);
-      final question = status == 'playing'
-          ? await OdaBackend.fetchCurrentQuizQuestion(widget.roomId)
-          : null;
+      Map<String, dynamic>? question;
+      if (status == 'playing') {
+        final requestStartedAt = DateTime.now();
+        question = await OdaBackend.fetchCurrentQuizQuestion(widget.roomId);
+        final responseReceivedAt = DateTime.now();
+        final serverNow = DateTime.tryParse(question['server_now']?.toString() ?? '');
+        if (serverNow != null) {
+          final midpoint = DateTime.fromMicrosecondsSinceEpoch(
+            (requestStartedAt.microsecondsSinceEpoch +
+                responseReceivedAt.microsecondsSinceEpoch) ~/ 2,
+          );
+          _serverClockOffset = serverNow.difference(midpoint);
+        }
+      }
+
       if (!mounted) return;
       final changed = question?['question_id'] != _question?['question_id'];
       setState(() {
@@ -1103,7 +1135,12 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
       _tick();
     } catch (_) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = 'Oyun verileri alınamadı.'; });
+      setState(() {
+        _loading = false;
+        _error = 'Oyun verileri alınamadı.';
+      });
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -1123,19 +1160,6 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
               : 'Cevap gönderilemedi.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       if (!e.toString().contains('already_answered')) setState(() => _selected = null);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _next() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await OdaBackend.advanceQuizQuestion(widget.roomId);
-      await _load();
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sonraki soru açılamadı.')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1228,7 +1252,7 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
           decoration: BoxDecoration(color: const Color(0xFF211D38), borderRadius: BorderRadius.circular(15)),
           child: Text(feedback, style: const TextStyle(height: 1.4)),
         ),
-        if (_remaining == 0 && _result == null) const Text('Süre doldu. Sonraki soru sunucu tarafından açılıyor.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+        if (_remaining == 0 && _result == null) const Text('Süre doldu. Yeni soru tüm oyunculara birlikte açılıyor...', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 24),
         const Text('PUAN DURUMU', style: TextStyle(color: Color(0xFFB7A5FF), fontWeight: FontWeight.bold, letterSpacing: 1)),
         const SizedBox(height: 10),
@@ -1240,13 +1264,6 @@ class _QuickQuizScreenState extends State<QuickQuizScreen> {
             Text('${entry.value['score'] ?? 0} puan', style: const TextStyle(color: Color(0xFFCFBFFF), fontWeight: FontWeight.bold)),
           ]),
         )),
-        if (_isHost) ...[
-          const SizedBox(height: 14),
-          FilledButton(onPressed: _remaining == 0 && !_busy ? _next : null, child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Text(_busy ? 'Hazırlanıyor...' : number == total ? 'Sonuçları göster' : 'Sonraki soru'),
-          )),
-        ],
       ])),
     );
   }
