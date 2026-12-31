@@ -661,11 +661,32 @@ class OdaBackend {
     }
   }
 
+  static Future<void> broadcastArenaPush({
+    required RealtimeChannel channel,
+    required List<Map<String, dynamic>> positions,
+    required String sourceId,
+  }) async {
+    if (positions.isEmpty) return;
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'player_push',
+        payload: {
+          'source_id': sourceId,
+          'positions': positions,
+          'sent_at': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+    } catch (_) {
+      // The next movement packet will correct a missed push animation.
+    }
+  }
+
   static RealtimeChannel watchArena(
     String roomId,
     void Function() onChanged,
-    void Function(Map<String, dynamic>) onPlayerMove,
-  ) {
+    void Function(Map<String, dynamic>) onPlayerMove, {
+    void Function(Map<String, dynamic>)? onPlayerPush,
+  }) {
     return client
         .channel('oda-arena-$roomId')
         .onBroadcast(
@@ -675,6 +696,16 @@ class OdaBackend {
                 ? payload['payload'] as Map
                 : payload),
           ),
+        )
+        .onBroadcast(
+          event: 'player_push',
+          callback: (payload) {
+            final handler = onPlayerPush;
+            if (handler == null) return;
+            handler(Map<String, dynamic>.from(
+              payload['payload'] is Map ? payload['payload'] as Map : payload,
+            ));
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
