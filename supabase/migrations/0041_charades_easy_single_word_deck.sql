@@ -29,7 +29,6 @@ values
 ('Hayvan','Kaplumbağa',array['kabuk','yavaş','taşımak' ]::text[],'easy','saku_easy_v1_022'),
 ('Hayvan','Penguen',array['buz','kaymak','siyah' ]::text[],'easy','saku_easy_v1_023'),
 ('Hayvan','Zürafa',array['boyun','uzun','benek' ]::text[],'easy','saku_easy_v1_024'),
-('Hayvan','Maymun',array['muz','dal','zıplamak' ]::text[],'easy','saku_easy_v1_025'),
 ('Meyve','Elma',array['kırmızı','meyve','ısırmak' ]::text[],'easy','saku_easy_v1_026'),
 ('Meyve','Armut',array['yeşil','meyve','sulu' ]::text[],'easy','saku_easy_v1_027'),
 ('Meyve','Muz',array['sarı','kabuk','maymun' ]::text[],'easy','saku_easy_v1_028'),
