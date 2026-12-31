@@ -37,7 +37,7 @@ class ArenaScreen extends StatefulWidget {
 
 class _ArenaPlayer {
   _ArenaPlayer(this.id, this.name, this.x, this.y, this.colorIndex,
-      {this.eliminated = false, this.reason, this.lives = 3})
+      {this.eliminated = false, this.reason, this.lives = 2})
       : targetX = x, targetY = y;
   final String id;
   final String name;
@@ -67,6 +67,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   DateTime _now = DateTime.now(), _lastFrameAt = DateTime.now();
   DateTime _lastMoveSentAt = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastEliminationCheck = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastCollisionCheck = DateTime.fromMillisecondsSinceEpoch(0);
+  final Map<String, DateTime> _nextPushAt = {};
   Offset _joystick = Offset.zero;
   int _seed = 2317, _durationSeconds = 120;
   bool _isHost = false, _loading = true, _refreshBusy = false, _finishing = false;
@@ -143,7 +145,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
             (row['spawn_y'] as num?)?.toDouble() ?? .5,
             (row['color_index'] as num?)?.toInt() ?? 0,
             eliminated: row['is_eliminated'] == true,
-            lives: (row['lives'] as num?)?.toInt() ?? 3,
+            lives: (row['lives'] as num?)?.toInt() ?? 2,
             reason: row['elimination_reason']?.toString(),
           );
           _players[id]!.connected = row['is_connected'] != false;
@@ -165,7 +167,12 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       _seed = (data['seed'] as num?)?.toInt() ?? (widget.roomId!.hashCode & 0x7fffffff);
       _loading = false;
       _error = null;
-      _channel ??= OdaBackend.watchArena(widget.roomId!, _scheduleRefresh, _onPlayerMove);
+      _channel ??= OdaBackend.watchArena(
+        widget.roomId!,
+        _scheduleRefresh,
+        _onPlayerMove,
+        onPlayerPush: _onPlayerPush,
+      );
       if (mounted) setState(() => _now = DateTime.now());
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'Arena bilgileri alınamadı. Bağlantıyı yenile.'; });
@@ -185,7 +192,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
           .5,
           .76,
           0,
-          lives: 3,
+          lives: 2,
         );
       _eliminating.clear();
       _nextDamageAt.clear();
@@ -206,6 +213,8 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       _lastFrameAt = now;
       _lastMoveSentAt = DateTime.fromMillisecondsSinceEpoch(0);
       _lastEliminationCheck = DateTime.fromMillisecondsSinceEpoch(0);
+      _lastCollisionCheck = DateTime.fromMillisecondsSinceEpoch(0);
+      _nextPushAt.clear();
     }
 
     if (notify && mounted) {
@@ -231,6 +240,105 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     p.targetY = y.clamp(0.0, 1.0).toDouble();
     p.moving = (p.targetX - p.x).abs() + (p.targetY - p.y).abs() > .003;
     if ((p.targetX - p.x).abs() > .002) p.facingX = (p.targetX - p.x).sign;
+  }
+
+  void _onPlayerPush(Map<String, dynamic> data) {
+    final positions = data['positions'];
+    if (positions is! List) return;
+    final rows = positions
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    _applyArenaPushes(rows, authoritativeLocal: false);
+  }
+
+  void _applyArenaPushes(
+    List<Map<String, dynamic>> positions, {
+    required bool authoritativeLocal,
+  }) {
+    for (final row in positions) {
+      final id = row['user_id']?.toString() ?? '';
+      final player = _players[id];
+      final x = (row['x'] as num?)?.toDouble();
+      final y = (row['y'] as num?)?.toDouble();
+      if (player == null || x == null || y == null || player.eliminated) continue;
+
+      final nextX = x.clamp(.025, .975).toDouble();
+      final nextY = y.clamp(.035, .965).toDouble();
+      player.targetX = nextX;
+      player.targetY = nextY;
+      player.moving = true;
+      if (id == _myId || authoritativeLocal) {
+        player.x = nextX;
+        player.y = nextY;
+      }
+      if (id == _myId) {
+        unawaited(_sendMove(player, DateTime.now()));
+      }
+    }
+  }
+
+  void _resolvePlayerCollisions(DateTime now) {
+    if (!_isHost || _phase != 'playing' || _channel == null) return;
+    final alive = _players.values.where((p) => !p.eliminated && p.connected).toList();
+    if (alive.length < 2) return;
+
+    final scaleX = _arenaAspectRatio >= 1 ? _arenaAspectRatio : 1.0;
+    final scaleY = _arenaAspectRatio >= 1 ? 1.0 : 1.0 / _arenaAspectRatio;
+    const minDistance = .125;
+    const separation = .148;
+    final changed = <String, Map<String, dynamic>>{};
+
+    for (var i = 0; i < alive.length; i++) {
+      for (var j = i + 1; j < alive.length; j++) {
+        final a = alive[i];
+        final b = alive[j];
+        final pairIds = [a.id, b.id]..sort();
+        final pairKey = pairIds.join(':');
+        final nextAllowed = _nextPushAt[pairKey];
+        if (nextAllowed != null && now.isBefore(nextAllowed)) continue;
+
+        final dx = (a.x - b.x) * scaleX;
+        final dy = (a.y - b.y) * scaleY;
+        final distance = math.sqrt(dx * dx + dy * dy);
+        if (distance >= minDistance) continue;
+
+        final angle = distance > .0001
+            ? math.atan2(dy, dx)
+            : ((a.colorIndex + b.colorIndex + 1) * math.pi / 4);
+        final nx = math.cos(angle);
+        final ny = math.sin(angle);
+        final push = (separation - distance).clamp(.012, .07).toDouble() / 2;
+
+        a.x = (a.x + nx * push / scaleX).clamp(.025, .975).toDouble();
+        a.y = (a.y + ny * push / scaleY).clamp(.035, .965).toDouble();
+        b.x = (b.x - nx * push / scaleX).clamp(.025, .975).toDouble();
+        b.y = (b.y - ny * push / scaleY).clamp(.035, .965).toDouble();
+        a.targetX = a.x;
+        a.targetY = a.y;
+        b.targetX = b.x;
+        b.targetY = b.y;
+        a.facingX = nx == 0 ? a.facingX : nx.sign;
+        b.facingX = nx == 0 ? b.facingX : -nx.sign;
+        a.moving = true;
+        b.moving = true;
+
+        changed[a.id] = {'user_id': a.id, 'x': a.x, 'y': a.y};
+        changed[b.id] = {'user_id': b.id, 'x': b.x, 'y': b.y};
+        _nextPushAt[pairKey] = now.add(const Duration(milliseconds: 520));
+      }
+    }
+
+    if (changed.isEmpty) return;
+    final positions = changed.values.toList();
+    // The host resolves contacts once and broadcasts both players' corrected
+    // positions so every phone sees the same shove.
+    _applyArenaPushes(positions, authoritativeLocal: true);
+    unawaited(OdaBackend.broadcastArenaPush(
+      channel: _channel!,
+      positions: positions,
+      sourceId: _myId,
+    ));
   }
 
   void _onFrame() {
@@ -261,6 +369,10 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       if (dx.abs() > .001) p.facingX = dx.sign;
       p.x += dx * math.min(1.0, dt * 13).toDouble();
       p.y += dy * math.min(1.0, dt * 13).toDouble();
+    }
+    if (_isHost && _phase == 'playing' && now.difference(_lastCollisionCheck).inMilliseconds >= 100) {
+      _lastCollisionCheck = now;
+      _resolvePlayerCollisions(now);
     }
     if (_isHost && _phase == 'playing' && now.difference(_lastEliminationCheck).inMilliseconds >= 180) {
       _lastEliminationCheck = now;
@@ -423,7 +535,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               _HudPill(icon: Icons.groups_rounded, label: '$_alive / ${_players.length}',
                 color: const Color(0xFF68E0B2)),
               const SizedBox(width: 8),
-              _LivesPill(lives: own?.lives ?? 3),
+              _LivesPill(lives: own?.lives ?? 2),
               const Spacer(),
               if (_isHost && !finished && !widget.practice) const Text('OYUN YÖNETİCİSİ',
                 style: TextStyle(fontSize: 9, letterSpacing: 1, color: Colors.white54, fontWeight: FontWeight.bold)),
@@ -443,7 +555,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
                 survivors: _players.values.where((p) => !p.eliminated).map((p) => p.name).toList(),
                 title: widget.practice ? 'ANTRENMAN TAMAMLANDI' : null,
                 subtitle: widget.practice
-                    ? 'Üç canını da kullandın. Tekrar deneyip daha uzun süre hayatta kal!'
+                    ? 'İki canını da kullandın. Tekrar deneyip daha uzun süre hayatta kal!'
                     : null,
                 onRetry: widget.practice ? _resetPractice : null,
                 onExit: () async {
@@ -510,10 +622,10 @@ class _LivesPill extends StatelessWidget {
       border: Border.all(color: const Color(0xFFFF7188).withValues(alpha: .32)),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < 3; i++) ...[
+      for (var i = 0; i < 2; i++) ...[
         Icon(Icons.favorite_rounded, size: 15,
           color: i < lives ? const Color(0xFFFF7188) : Colors.white24),
-        if (i < 2) const SizedBox(width: 3),
+        if (i < 1) const SizedBox(width: 3),
       ],
     ]),
   );
@@ -1286,9 +1398,9 @@ class _ArenaPainter extends CustomPainter {
   }
 
   void _drawLifePips(Canvas canvas, Offset center, int lives) {
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       final active = i < lives;
-      final point = center + Offset((i - 1) * 7.2, 0);
+      final point = center + Offset((i - .5) * 7.2, 0);
       canvas.drawCircle(point, 2.7,
         Paint()..color = active ? const Color(0xFFFF7188) : const Color(0xFF657085));
       canvas.drawCircle(point, 1.0,
