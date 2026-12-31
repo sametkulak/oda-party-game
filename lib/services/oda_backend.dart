@@ -11,6 +11,7 @@ class OdaRoom {
     required this.status,
     required this.hostId,
     required this.players,
+    required this.pictionaryRounds,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class OdaRoom {
   final String status;
   final String hostId;
   final List<Map<String, dynamic>> players;
+  final int pictionaryRounds;
 
   bool get isHost => Supabase.instance.client.auth.currentUser?.id == hostId;
 }
@@ -59,16 +61,18 @@ class OdaBackend {
     required String playerName,
     required String gameKey,
     required int maxPlayers,
+    int pictionaryRounds = 1,
   }) async {
-    await ensureSignedIn();
+    await ensureSignedIn().timeout(const Duration(seconds: 15));
     for (var attempt = 0; attempt < 4; attempt++) {
       try {
-        final id = await client.rpc('create_room', params: {
+        final id = await client.rpc('create_room_with_options', params: {
           'p_code': _newCode(),
           'p_game_key': gameKey,
           'p_max_players': maxPlayers,
           'p_display_name': playerName.trim(),
-        });
+          'p_pictionary_rounds': gameKey == 'pictionary' ? pictionaryRounds : 1,
+        }).timeout(const Duration(seconds: 15));
         return id as String;
       } on PostgrestException catch (error) {
         if (error.code != '23505' || attempt == 3) rethrow;
@@ -92,7 +96,7 @@ class OdaBackend {
   static Future<OdaRoom> fetchRoom(String roomId) async {
     final room = await client
         .from('rooms')
-        .select('id, code, game_key, max_players, status, host_id')
+        .select('id, code, game_key, max_players, status, host_id, pictionary_rounds')
         .eq('id', roomId)
         .single();
     final players = await client
@@ -108,6 +112,7 @@ class OdaBackend {
       status: room['status'] as String,
       hostId: room['host_id'] as String,
       players: List<Map<String, dynamic>>.from(players),
+      pictionaryRounds: (room['pictionary_rounds'] as num?)?.toInt() ?? 1,
     );
   }
 
