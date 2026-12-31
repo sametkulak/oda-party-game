@@ -2,23 +2,19 @@
 -- Arena: two lives per player.
 
 alter table public.arena_players
-  alter column lives set default 2;
+  drop constraint if exists arena_players_lives_check;
+
+-- Historical and active rows must satisfy the tightened two-life constraint.
+update public.arena_players
+set lives = least(lives, 2)
+where lives > 2;
 
 alter table public.arena_players
-  drop constraint if exists arena_players_lives_check;
+  alter column lives set default 2;
 
 alter table public.arena_players
   add constraint arena_players_lives_check
   check (lives between 0 and 2);
-
--- Apply the new maximum to any arena sessions that were still active at deploy time.
-update public.arena_players ap
-set lives = least(ap.lives, 2)
-from public.rooms r
-where r.id = ap.room_id
-  and r.game_key = 'arena'
-  and r.status in ('waiting', 'playing')
-  and ap.lives > 2;
 
 create or replace function public.submit_pictionary_guess(p_room_id uuid, p_guess text)
 returns jsonb
