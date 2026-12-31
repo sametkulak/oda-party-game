@@ -381,18 +381,34 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Image.asset(
-                    'assets/brand/saku_icon.webp',
-                    width: 46,
-                    height: 46,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
+                Container(
+                  width: 86,
+                  height: 86,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF171329),
+                    borderRadius: BorderRadius.circular(21),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x668B5CF6),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(3),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.asset(
+                      'assets/brand/saku_icon.webp',
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                const Text('SAKU', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                const SizedBox(width: 14),
+                const Text('SAKU', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 2.4)),
                 const Spacer(),
                 Icon(_online ? Icons.wifi : Icons.wifi_off, color: _online ? const Color(0xFF67D6A3) : Colors.orangeAccent, size: 18),
                 const SizedBox(width: 6),
