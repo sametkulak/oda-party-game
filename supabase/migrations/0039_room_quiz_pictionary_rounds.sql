@@ -745,8 +745,18 @@ begin
 end;
 $$;
 
-do $$
+do $
+declare
+  v_job record;
 begin
+  for v_job in
+    select jobid
+    from cron.job
+    where jobname = 'oda-quick-quiz-question-advance'
+  loop
+    perform cron.unschedule(v_job.jobid);
+  end loop;
+
   perform cron.schedule(
     'oda-quick-quiz-question-advance',
     '1 second',
@@ -756,4 +766,4 @@ exception
   when others then
     raise warning 'Quick Quiz cron schedule was not changed: %', sqlerrm;
 end;
-$$;
+$;
