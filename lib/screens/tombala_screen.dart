@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -407,7 +408,7 @@ class _TombalaScreenState extends State<TombalaScreen> {
             child: _numberBoard(drawn, current),
           ),
           const SizedBox(height: 19),
-          _sectionTitle('OYUNCULAR', trailing: _players().length.toString() + ' kişi'),
+          _sectionTitle('OYUNCULAR', trailing: '${_players().length} kişi'),
           _playersPanel(),
           const SizedBox(height: 16),
           if (finished)
