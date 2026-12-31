@@ -558,7 +558,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   String? _error;
   Timer? _presenceTimer;
   bool _presenceBusy = false;
-  String _charadesDifficulty = 'mixed';
+  String _charadesDifficulty = 'easy';
 
   bool get _demo => widget.roomId == null;
 
@@ -780,21 +780,26 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                       const Spacer(),
                       if (!_demo && !isPlaying && isHost && _room?.gameKey == 'charades') ...[
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: _charadesDifficulty,
-                          decoration: const InputDecoration(
-                            labelText: 'Kelime zorluğu',
-                            prefixIcon: Icon(Icons.tune),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF174B3A).withValues(alpha: .42),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFF67D6A3).withValues(alpha: .45)),
                           ),
-                          items: const [
-                            DropdownMenuItem(value: 'mixed', child: Text('🎲 Karışık (kolay + orta + zor)')),
-                            DropdownMenuItem(value: 'easy', child: Text('🟢 Kolay')),
-                            DropdownMenuItem(value: 'medium', child: Text('🟡 Orta')),
-                            DropdownMenuItem(value: 'hard', child: Text('🔴 Zor')),
-                          ],
-                          onChanged: _starting ? null : (value) {
-                            if (value != null) setState(() => _charadesDifficulty = value);
-                          },
+                          child: const Row(
+                            children: [
+                              Icon(Icons.lightbulb_rounded, color: Color(0xFF67D6A3)),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Çok kolay kelimeler • Tek kelime • Günlük hayattan',
+                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                       if (!_demo && !isPlaying && isHost)
