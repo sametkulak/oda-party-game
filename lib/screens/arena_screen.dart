@@ -273,7 +273,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         player.y = nextY;
       }
       if (id == _myId) {
-        unawaited(_sendMove(player, DateTime.now()));
+        _sendMove(player, DateTime.now());
       }
     }
   }
