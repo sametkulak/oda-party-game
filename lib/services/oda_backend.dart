@@ -342,9 +342,58 @@ class OdaBackend {
       await client.rpc('start_pictionary_game', params: {'p_room_id': roomId});
     } else if (gameKey == 'arena') {
       await client.rpc('start_arena_game', params: {'p_room_id': roomId});
+    } else if (gameKey == 'tombala') {
+      await client.rpc('start_tombala_game', params: {'p_room_id': roomId});
     } else {
       await client.rpc('start_room', params: {'p_room_id': roomId});
     }
+  }
+
+  static Future<Map<String, dynamic>> fetchTombalaState(String roomId) async {
+    final result = await client.rpc(
+      'get_tombala_state',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<Map<String, dynamic>> drawTombalaNumber(String roomId) async {
+    final result = await client.rpc(
+      'draw_tombala_number',
+      params: {'p_room_id': roomId},
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static RealtimeChannel watchTombala(
+    String roomId,
+    void Function() onChanged,
+  ) {
+    return client
+        .channel('oda-tombala-$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'game_sessions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: roomId,
+          ),
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
   }
 
   static Future<Map<String, dynamic>> fetchCharadesState(String roomId) async {
