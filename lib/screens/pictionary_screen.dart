@@ -283,18 +283,18 @@ class _PictionaryScreenState extends State<PictionaryScreen> {
       if (!mounted) return;
       if (result['correct'] == true) {
         final points = result['points'] ?? 0;
+        final everyoneGuessed = result['all_guessed'] == true;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Doğru bildin! +$points puan 🎉')),
+          SnackBar(
+            content: Text(
+              everyoneGuessed
+                  ? 'Herkes doğru bildi! Sıra değişti 🎉'
+                  : 'Doğru bildin! +$points puan 🎉',
+            ),
+          ),
         );
-        if (result['all_guessed'] == true) {
-          final expectedTurn = _state?['turn_number'] as int?;
-          if (expectedTurn != null) {
-            await OdaBackend.finishPictionaryTurn(
-              widget.roomId,
-              expectedTurnNumber: expectedTurn,
-            );
-          }
-        }
+        // The server advances the shared turn in the same transaction as
+        // the final correct guess. No second client-side RPC is needed.
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Henüz değil, tekrar dene!')),
