@@ -340,7 +340,7 @@ class OdaBackend {
         .subscribe();
   }
 
-  static Future<void> startRoom(String roomId, {String? gameKey, String charadesDifficulty = 'mixed'}) async {
+  static Future<void> startRoom(String roomId, {String? gameKey, String charadesDifficulty = 'easy'}) async {
     if (gameKey == 'charades') {
       await client.rpc('start_charades_game', params: {'p_room_id': roomId, 'p_difficulty': charadesDifficulty});
     } else if (gameKey == 'pictionary') {
