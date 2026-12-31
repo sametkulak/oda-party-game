@@ -469,7 +469,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
                     const SizedBox(height: 8),
                     const Text('Joystick / WASD', style: TextStyle(color: Colors.white38, fontSize: 10)),
                   ]),
-                  _JumpButton(enabled: own != null && !own.eliminated, onPressed: _jump),
                 ])),
             ],
             if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 6),
@@ -547,24 +546,6 @@ class _Joystick extends StatelessWidget {
       ])),
     ));
   }
-}
-
-class _JumpButton extends StatelessWidget {
-  const _JumpButton({required this.enabled, required this.onPressed});
-  final bool enabled;
-  final VoidCallback onPressed;
-  @override
-  Widget build(BuildContext context) => Opacity(opacity: enabled ? 1 : .35,
-    child: GestureDetector(onTap: enabled ? onPressed : null,
-      child: Container(width: 88, height: 88,
-        decoration: BoxDecoration(shape: BoxShape.circle,
-          gradient: const LinearGradient(colors: [Color(0xFFFFD36B), Color(0xFFFF8C45)]),
-          border: Border.all(color: Colors.white70, width: 2),
-          boxShadow: const [BoxShadow(color: Color(0x667D3C20), blurRadius: 16, offset: Offset(0, 7))]),
-        child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.arrow_upward_rounded, color: Color(0xFF492A22), size: 30),
-          Text('ZIPLA', style: TextStyle(color: Color(0xFF492A22), fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1)),
-        ]))));
 }
 
 class _ArenaPainter extends CustomPainter {
