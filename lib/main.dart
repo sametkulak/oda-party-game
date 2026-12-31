@@ -558,7 +558,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   String? _error;
   Timer? _presenceTimer;
   bool _presenceBusy = false;
-  String _charadesDifficulty = 'easy';
+  final String _charadesDifficulty = 'easy';
 
   bool get _demo => widget.roomId == null;
 
