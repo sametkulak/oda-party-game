@@ -43,12 +43,11 @@ class _ArenaPlayer {
   final String name;
   final int colorIndex;
   double x, y, targetX, targetY;
-  bool eliminated, jumping = false, connected = true, moving = false;
+  bool eliminated, connected = true, moving = false;
   int lives;
   double facingX = 1;
   String? reason;
   DateTime? damagedAt;
-  DateTime jumpUntil = DateTime.fromMillisecondsSinceEpoch(0);
 }
 
 class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin {
@@ -232,7 +231,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     p.targetY = y.clamp(0.0, 1.0).toDouble();
     p.moving = (p.targetX - p.x).abs() + (p.targetY - p.y).abs() > .003;
     if ((p.targetX - p.x).abs() > .002) p.facingX = (p.targetX - p.x).sign;
-    p.jumping = data['jumping'] == true;
   }
 
   void _onFrame() {
@@ -248,13 +246,11 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
       if (_keys.contains(LogicalKeyboardKey.keyW) || _keys.contains(LogicalKeyboardKey.arrowUp)) move = Offset(move.dx, move.dy - 1);
       if (_keys.contains(LogicalKeyboardKey.keyS) || _keys.contains(LogicalKeyboardKey.arrowDown)) move = Offset(move.dx, move.dy + 1);
       if (move.distance > 1) move = move / move.distance;
-      final jumping = now.isBefore(own.jumpUntil);
       own.moving = move.distance > .04;
       if (move.dx.abs() > .02) own.facingX = move.dx.sign;
-      final speed = .34 * (jumping ? 1.28 : 1);
+      const speed = .34;
       own.x = (own.x + move.dx * speed * dt).clamp(.025, .975).toDouble();
       own.y = (own.y + move.dy * speed * dt).clamp(.035, .965).toDouble();
-      own.jumping = jumping;
       _sendMove(own, now);
     }
     for (final p in _players.values) {
@@ -276,7 +272,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     if (_channel == null || now.difference(_lastMoveSentAt).inMilliseconds < 110) return;
     _lastMoveSentAt = now;
     unawaited(OdaBackend.broadcastArenaMove(
-      channel: _channel!, userId: p.id, x: p.x, y: p.y, jumping: p.jumping,
+      channel: _channel!, userId: p.id, x: p.x, y: p.y, jumping: false,
     ));
   }
 
@@ -288,25 +284,10 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   }
 
   bool _onDangerTile(_ArenaPlayer p, double seconds) {
-    if (seconds % 12 < 9 || p.jumping) return false;
+    if (seconds % 12 < 9) return false;
     final col = (p.x * _columns).floor().clamp(0, _columns - 1).toInt();
     final row = (p.y * _rows).floor().clamp(0, _rows - 1).toInt();
     return _dangerCells((seconds ~/ 12).toInt()).contains(row * _columns + col);
-  }
-
-  bool _onRotatingHazard(_ArenaPlayer p, double seconds) {
-    if (p.jumping) return false;
-    final aspect = _arenaAspectRatio;
-    final dx = (p.x - .51) * (aspect >= 1 ? aspect : 1.0);
-    final dy = (p.y - .34) * (aspect >= 1 ? 1.0 : 1.0 / aspect);
-    final angle = seconds * 1.12;
-    final along = dx * math.cos(angle) + dy * math.sin(angle);
-    final across = -dx * math.sin(angle) + dy * math.cos(angle);
-    const beamHalfLength = .24;
-    const heroRadius = .052;
-    const beamHalfWidth = .009;
-    return along.abs() <= beamHalfLength + heroRadius &&
-        across.abs() <= beamHalfWidth + heroRadius;
   }
 
   void _checkEliminations() {
@@ -324,8 +305,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         _eliminate(p, 'Güvenli alanın dışında kaldı');
       } else if (_onDangerTile(p, seconds) && _damageReady(p.id)) {
         _eliminate(p, 'Zemin çöktü');
-      } else if (_onRotatingHazard(p, seconds) && _damageReady(p.id)) {
-        _eliminate(p, 'Dönen engel çarptı');
       }
     }
   }
@@ -377,13 +356,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
     } catch (_) { _finishing = false; }
   }
 
-  void _jump() {
-    final own = _players[_myId];
-    if (own == null || own.eliminated || _phase != 'playing') return;
-    own.jumpUntil = DateTime.now().add(const Duration(milliseconds: 650));
-    own.jumping = true;
-  }
-
   void _updateStick(Offset pos, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     var v = (pos - center) / (size.shortestSide * .34);
@@ -394,7 +366,6 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   void _handleKey(KeyEvent event) {
     if (event is KeyDownEvent) {
       _keys.add(event.logicalKey);
-      if (event.logicalKey == LogicalKeyboardKey.space) _jump();
     } else if (event is KeyUpEvent) {
       _keys.remove(event.logicalKey);
     }
@@ -667,7 +638,6 @@ class _ArenaPainter extends CustomPainter {
 
     _drawBoardTrim(canvas, arena, t);
     _drawSafeZone(canvas, arena, t);
-    _drawRotatingHazard(canvas, arena, t);
     for (final player in players) {
       _drawPlayer(canvas, arena, player, t);
     }
@@ -877,25 +847,21 @@ class _ArenaPainter extends CustomPainter {
       arena.left + player.x * arena.width,
       arena.top + player.y * arena.height,
     );
-    final bob = player.jumping
-        ? -math.sin(t * 12 + player.colorIndex) * 8 - 12
-        : (player.moving ? math.sin(t * 15 + player.colorIndex) * 3.5 : math.sin(t * 4 + player.colorIndex) * 1.5);
     final radius = math.min(arena.width / 24, arena.height / 16).toDouble();
-    final shadowWidth = radius * (player.jumping ? 1.4 : 2.15);
     canvas.drawOval(
       Rect.fromCenter(center: point + Offset(0, radius * 1.15),
-        width: shadowWidth, height: radius * .48),
-      Paint()..color = Colors.black.withValues(alpha: player.jumping ? .19 : .35)
+        width: radius * 2.15, height: radius * .48),
+      Paint()..color = Colors.black.withValues(alpha: .35)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
 
-    if (player.moving && !player.jumping) {
+    if (player.moving) {
       final dust = Paint()..color = const Color(0xFFCFFFEF).withValues(alpha: .32);
       canvas.drawCircle(point + Offset(-player.facingX * radius * .9, radius * .45), 2.1, dust);
       canvas.drawCircle(point + Offset(-player.facingX * radius * 1.2, radius * .7), 1.2, dust);
     }
 
-    final center = point + Offset(0, bob - radius * .28);
+    final center = point + Offset(0, -radius * .28);
     _drawFallbackPlayer(canvas, center, radius, player, t);
 
     if (player.damagedAt != null) {
@@ -917,9 +883,9 @@ class _ArenaPainter extends CustomPainter {
     }
 
     _drawNameTag(canvas, player.eliminated ? 'ELENDİ' : player.name,
-      point + Offset(0, radius * 1.45 + bob),
+      point + Offset(0, radius * 1.45),
       player.eliminated ? const Color(0xFFFFA1A8) : Colors.white);
-    _drawLifePips(canvas, point + Offset(0, radius * 1.88 + bob), player.lives);
+    _drawLifePips(canvas, point + Offset(0, radius * 1.88), player.lives);
 
     if (player.eliminated) {
       canvas.drawCircle(point, radius * 1.55, Paint()..color = const Color(0x99091322));
@@ -939,12 +905,8 @@ class _ArenaPainter extends CustomPainter {
     final dark = Color.lerp(main, const Color(0xFF171A32), .34)!;
     final light = Color.lerp(main, Colors.white, .48)!;
     final stride = player.moving ? math.sin(t * 16 + index) : 0.0;
-    final squash = player.jumping ? 1.10 : (player.moving ? 1.0 + stride.abs() * .025 : 1.0);
-    final stretch = player.jumping ? .91 : (player.moving ? 1.0 - stride.abs() * .025 : 1.0);
-
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    canvas.scale(squash, stretch);
 
     // Feet and legs: layered highlights make the little heroes feel rounded.
     final footY = radius * 1.08;
@@ -1351,71 +1313,6 @@ class _ArenaPainter extends CustomPainter {
       canvas.drawCircle(point, 1.0,
         Paint()..color = active ? const Color(0xFFFFD0D8) : Colors.white24);
     }
-  }
-
-  void _drawRotatingHazard(Canvas canvas, Rect arena, double t) {
-    final center = Offset(arena.left + arena.width * .51,
-        arena.top + arena.height * .34);
-    final scale = math.min(arena.width, arena.height);
-    final length = scale * .24;
-    final thickness = math.max(7.0, scale * .018);
-
-    canvas.drawCircle(center, length * .55,
-      Paint()..color = const Color(0xFFFF8D42).withValues(alpha: .13 + math.sin(t * 3).abs() * .08)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
-    canvas.drawCircle(center + const Offset(0, 7), length * .28,
-      Paint()..color = const Color(0xFF071323).withValues(alpha: .55));
-    canvas.drawCircle(center, length * .32,
-      Paint()..shader = const RadialGradient(
-        colors: [Color(0xFF697B9E), Color(0xFF273650), Color(0xFF111D34)],
-        stops: [0, .58, 1],
-      ).createShader(Rect.fromCircle(center: center, radius: length * .32)));
-    canvas.drawCircle(center, length * .32,
-      Paint()..color = const Color(0xFFB6CBE7).withValues(alpha: .7)
-        ..style = PaintingStyle.stroke..strokeWidth = 2);
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(t * 1.12);
-    final beam = Rect.fromCenter(center: Offset.zero, width: length * 2.0, height: thickness);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(beam.inflate(3), Radius.circular(thickness)),
-      Paint()..color = const Color(0xFFFF9F42).withValues(alpha: .25)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(beam, Radius.circular(thickness * .48)),
-      Paint()..shader = const LinearGradient(
-        colors: [Color(0xFFFFE3A0), Color(0xFFFF9D3F), Color(0xFFB94F29)],
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      ).createShader(beam),
-    );
-    canvas.drawLine(
-      Offset(-length * .82, -thickness * .25),
-      Offset(length * .82, -thickness * .25),
-      Paint()..color = Colors.white.withValues(alpha: .75)
-        ..strokeWidth = math.max(1.1, thickness * .12)..strokeCap = StrokeCap.round,
-    );
-    for (var side = -1; side <= 1; side += 2) {
-      final end = Offset(side * length * .88, 0);
-      canvas.drawCircle(end, thickness * .66,
-        Paint()..shader = const RadialGradient(
-          colors: [Color(0xFFFFF1C6), Color(0xFFFFB84C), Color(0xFF91512C)],
-        ).createShader(Rect.fromCircle(center: end, radius: thickness * .7)));
-      canvas.drawCircle(end, thickness * .66,
-        Paint()..color = const Color(0xFFFFE9B2).withValues(alpha: .85)
-          ..style = PaintingStyle.stroke..strokeWidth = 1);
-    }
-    canvas.restore();
-
-    canvas.drawCircle(center, length * .19,
-      Paint()..shader = const RadialGradient(
-        colors: [Color(0xFFE7F5FF), Color(0xFF6B7FA5), Color(0xFF202E49)],
-      ).createShader(Rect.fromCircle(center: center, radius: length * .20)));
-    canvas.drawCircle(center, length * .095,
-      Paint()..color = const Color(0xFFFFD66B));
-    canvas.drawCircle(center, length * .04,
-      Paint()..color = const Color(0xFFFFF7D2));
   }
 
   void _drawIslandDepth(Canvas canvas, Rect arena, double t) {
