@@ -81,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _playerName = '';
   String _selectedGame = 'Hızlı Quiz';
   int _playerLimit = 8;
+  int _pictionaryRounds = 1;
   bool _busy = false;
   bool _restoringRoom = false;
 
@@ -175,8 +176,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (value) => setSheetState(() {
                   _selectedGame = value ?? 'Hızlı Quiz';
                   if ((_selectedGame == 'Çiz Bakalım' || _selectedGame == 'SAKU Arena') && _playerLimit > 8) _playerLimit = 8;
+                  if (_selectedGame != 'Çiz Bakalım') _pictionaryRounds = 1;
                 }),
               ),
+              if (_selectedGame == 'Çiz Bakalım') ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _pictionaryRounds,
+                  decoration: const InputDecoration(
+                    labelText: 'Oyuncu başına tur sayısı',
+                    prefixIcon: Icon(Icons.repeat_rounded),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('1 tur')),
+                    DropdownMenuItem(value: 2, child: Text('2 tur')),
+                    DropdownMenuItem(value: 3, child: Text('3 tur')),
+                    DropdownMenuItem(value: 4, child: Text('4 tur')),
+                    DropdownMenuItem(value: 5, child: Text('5 tur')),
+                  ],
+                  onChanged: (value) => setSheetState(() => _pictionaryRounds = value ?? 1),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -206,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           playerName: name,
                           gameKey: games[_selectedGame]!,
                           maxPlayers: _playerLimit,
+                          pictionaryRounds: _pictionaryRounds,
                         );
                       } else {
                         demoCode = 'DEMO42';
@@ -357,6 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (raw.contains('room_is_full')) return 'Oda dolu. Başka bir odaya katıl.';
     if (raw.contains('need_two_players')) return 'Oyunu başlatmak için en az 2 oyuncu gerekli.';
     if (raw.contains('host_only')) return 'Oyunu yalnızca oda sahibi başlatabilir.';
+    if (raw.contains('invalid_game')) return 'Bu oyun henüz oda oluşturma sistemine eklenmemiş.';
+    if (error is TimeoutException) return 'Sunucu yanıt vermedi. İnternet bağlantısını kontrol edip tekrar dene.';
     if (raw.contains('Anonymous sign-ins are disabled')) return 'Supabase panelinden Anonymous Sign-ins özelliğini açmalısın.';
     return 'İşlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.';
   }
