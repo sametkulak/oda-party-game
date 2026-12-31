@@ -31,6 +31,10 @@ declare
   v_points integer;
   v_all_guessed boolean;
   v_turn_number integer;
+  v_player_order text[];
+  v_next_turn integer;
+  v_next_drawer uuid;
+  v_next_word public.drawing_word_bank%rowtype;
 begin
   if auth.uid() is null or not public.is_room_member(p_room_id) then
     raise exception 'room_membership_required';
@@ -164,10 +168,66 @@ begin
       )
   ) into v_all_guessed;
 
-  -- One authoritative server-side turn transition. Concurrent late requests
-  -- are harmless because finish_pictionary_turn checks the expected turn number.
+  -- Advance the shared turn in this same transaction as the final correct
+  -- answer. This avoids a second client RPC and any finish-check race.
   if v_all_guessed then
-    perform public.finish_pictionary_turn(p_room_id, v_turn_number);
+    v_player_order := array(
+      select jsonb_array_elements_text(s.state->'player_order')
+    );
+    v_next_turn := v_turn_number + 1;
+
+    if cardinality(v_player_order) is null or cardinality(v_player_order) = 0 then
+      raise exception 'pictionary_player_order_empty';
+    end if;
+
+    if v_next_turn > (s.state->>'max_turns')::integer then
+      update public.game_sessions
+      set state = state || jsonb_build_object(
+            'phase', 'finished',
+            'turn_ends_at', clock_timestamp()
+          ),
+          updated_at = clock_timestamp()
+      where room_id = p_room_id;
+
+      update public.rooms set status = 'finished' where id = p_room_id;
+    else
+      v_next_drawer := v_player_order[
+        ((v_next_turn - 1) % cardinality(v_player_order)) + 1
+      ]::uuid;
+
+      select * into v_next_word
+      from public.drawing_word_bank w
+      where not exists (
+        select 1
+        from public.drawing_private_words p
+        where p.room_id = p_room_id and p.word_id = w.id
+      )
+      order by random()
+      limit 1;
+
+      if v_next_word.id is null then
+        select * into v_next_word
+        from public.drawing_word_bank
+        order by random()
+        limit 1;
+      end if;
+
+      insert into public.drawing_private_words(room_id, turn_number, user_id, word_id)
+      values (p_room_id, v_next_turn, v_next_drawer, v_next_word.id);
+
+      update public.game_sessions
+      set state = state || jsonb_build_object(
+            'turn_index', v_next_turn - 1,
+            'current_drawer_id', v_next_drawer,
+            'turn_number', v_next_turn,
+            'turn_started_at', clock_timestamp(),
+            'turn_ends_at', clock_timestamp() + interval '60 seconds',
+            'guessed_user_ids', '[]'::jsonb
+          ),
+          current_round = v_next_turn,
+          updated_at = clock_timestamp()
+      where room_id = p_room_id;
+    end if;
   end if;
 
   return jsonb_build_object(
