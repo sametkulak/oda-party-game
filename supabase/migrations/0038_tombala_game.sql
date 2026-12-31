@@ -11,6 +11,18 @@ alter table public.rooms
     'tombala'::text
   ]));
 
+alter table public.game_sessions drop constraint if exists game_sessions_game_key_check;
+alter table public.game_sessions
+  add constraint game_sessions_game_key_check
+  check (game_key = any (array[
+    'quick_quiz'::text,
+    'undercover'::text,
+    'charades'::text,
+    'pictionary'::text,
+    'arena'::text,
+    'tombala'::text
+  ]));
+
 create table if not exists public.tombala_cards (
   room_id uuid not null references public.rooms(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
