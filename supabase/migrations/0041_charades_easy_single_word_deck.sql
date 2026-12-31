@@ -92,7 +92,7 @@ values
 ('Ev Eşyası','Ütü',array['kıyafet','kırışık','buhar' ]::text[],'easy','saku_easy_v1_085'),
 ('Ev Eşyası','Sabun',array['el','köpük','yıkamak' ]::text[],'easy','saku_easy_v1_086'),
 ('Ev Eşyası','Havlu',array['banyo','kurulanmak','ıslak' ]::text[],'easy','saku_easy_v1_087'),
-('Ev Eşyası','Tarak',array['saç','diş','taralmak' ]::text[],'easy','saku_easy_v1_088'),
+('Ev Eşyası','Tarak',array['saç','diş','tarak' ]::text[],'easy','saku_easy_v1_088'),
 ('Ev Eşyası','Fırça',array['diş','boya','temizlik' ]::text[],'easy','saku_easy_v1_089'),
 ('Ev Eşyası','Anahtar',array['kapı','kilit','açmak' ]::text[],'easy','saku_easy_v1_090'),
 ('Ev Eşyası','Şemsiye',array['yağmur','ıslanmak','sap' ]::text[],'easy','saku_easy_v1_091'),
